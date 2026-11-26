@@ -17,12 +17,16 @@ package org.koin.core.module
 
 import org.koin.KoinCoreTest
 import org.koin.Simple
+import org.koin.mp.KoinPlatformTools
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
+import org.koin.core.context.unloadKoinModules
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ModuleIsLoadedTest : KoinCoreTest() {
@@ -101,5 +105,42 @@ class ModuleIsLoadedTest : KoinCoreTest() {
         assertTrue(included.isLoaded)
 
         app.close()
+    }
+
+    @Test
+    fun `module is no longer loaded after unloadKoinModules`() {
+        val module = module {
+            single { Simple.ComponentA() }
+        }
+        startKoin { }
+        loadKoinModules(module)
+
+        assertTrue(module.isLoaded)
+        assertNotNull(KoinPlatformTools.defaultContext().get().getOrNull<Simple.ComponentA>())
+
+        unloadKoinModules(module)
+
+        assertFalse(module.isLoaded)
+        assertNull(KoinPlatformTools.defaultContext().get().getOrNull<Simple.ComponentA>())
+    }
+
+    @Test
+    fun `included module is no longer loaded after unloadKoinModules`() {
+        val included = module {
+            single { Simple.ComponentA() }
+        }
+        val parent = module {
+            includes(included)
+        }
+        startKoin { }
+        loadKoinModules(parent)
+
+        assertTrue(parent.isLoaded)
+        assertTrue(included.isLoaded)
+
+        unloadKoinModules(parent)
+
+        assertFalse(parent.isLoaded)
+        assertFalse(included.isLoaded)
     }
 }
