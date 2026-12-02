@@ -41,6 +41,7 @@ tasks.withType<KotlinCompile>().all {
 }
 
 dependencies {
+    api(platform(project(":bom:koin-bom")))
     api(project(":core:koin-core"))
     api(project(":core:koin-core-viewmodel"))
     api(libs.android.appcompat)

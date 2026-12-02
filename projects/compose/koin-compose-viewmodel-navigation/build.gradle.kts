@@ -43,6 +43,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             api(project(":compose:koin-compose-viewmodel"))
             api(libs.jb.composeNavigation)
         }

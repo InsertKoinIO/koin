@@ -39,6 +39,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             implementation(libs.extras.stately)
             implementation(libs.extras.stately.collections)
 //            api(libs.extras.uuid)

@@ -34,6 +34,7 @@ tasks.withType<KotlinCompile>().all {
 }
 
 dependencies {
+    api(platform(project(":bom:koin-bom")))
     api(project(":android:koin-android"))
     api(libs.androidx.navigation)
 }

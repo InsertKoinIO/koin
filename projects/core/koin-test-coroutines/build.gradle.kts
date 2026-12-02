@@ -11,6 +11,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             api(project(":core:koin-core"))
             api(project(":core:koin-test"))
             api(project(":core:koin-core-coroutines"))

@@ -46,6 +46,7 @@ kotlin {
             api(project(":android:koin-android"))
         }
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             api(project(":compose:koin-compose"))
             implementation(libs.androidx.navigation3.runtime)
         }
