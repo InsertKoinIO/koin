@@ -39,6 +39,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             api(project(":core:koin-core"))
             api(project(":core:koin-core-annotations"))
             api(libs.kotlin.test)
