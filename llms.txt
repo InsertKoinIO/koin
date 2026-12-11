@@ -36,7 +36,16 @@ Key facts for writing Koin code:
 ## AI tooling
 
 - [Koin skills](https://github.com/InsertKoinIO/koin-skills): official agent skills to set up Koin, write Koin code, migrate from Hilt / Dagger / Toothpick / Kodein / Metro / Koin KSP / Koin 3.x, and diagnose Koin apps. Claude Code: `/plugin marketplace add InsertKoinIO/koin-skills` then `/plugin install koin@koin-skills`
+- Skills: `koin-setup` (add Koin to a project), `koin` (write Koin code), `di-migration` (move from Hilt, Dagger, Toothpick, Kodein, Metro, Koin KSP or Koin 3.x, module by module), `koin-diagnose` (fix Koin errors and crashes).
 - [Kotzilla MCP](https://mcp.kotzilla.io/mcp): Koin knowledge, Koin error diagnosis, and runtime debugging (graph behavior, scopes, memory, performance). Claude Code: `claude mcp add kotzilla --transport http https://mcp.kotzilla.io/mcp`
+
+## Common questions
+
+- How do I migrate from Hilt to Koin? [Migrating from Hilt](https://insert-koin.io/docs/reference/koin-android/hilt-migration). With a coding agent: the `di-migration` skill.
+- How do I upgrade from Koin 3 to Koin 4? [Releases & Upgrade Guides](https://insert-koin.io/docs/support/releases). With a coding agent: `di-migration`.
+- How do I move from Koin KSP to the Compiler Plugin? [Migrating from KSP to the Compiler Plugin](https://insert-koin.io/docs/migration/from-ksp-to-compiler-plugin). With a coding agent: `di-migration`.
+- How do I fix NoDefinitionFoundException? [Troubleshooting](https://insert-koin.io/docs/reference/koin-core/troubleshooting). With a coding agent: `koin-diagnose`.
+- How do I set up Koin in a Kotlin Multiplatform project? [Kotlin Multiplatform Setup](https://insert-koin.io/docs/reference/koin-core/kmp-setup). With a coding agent: `koin-setup`.
 
 ## Repository
 
