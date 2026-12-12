@@ -21,6 +21,8 @@ import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.extension.KoinExtension
 import org.koin.core.logger.Logger
 import org.koin.mp.KoinPlatformCoroutinesTools
+import org.koin.mp.KoinPlatformTools
+import org.koin.mp.Lockable
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -29,6 +31,7 @@ import kotlin.coroutines.CoroutineContext
  * Help handle coroutines jobs for different purposes
  *
  * @author Arnaud Giuliani
+ * @author curforever
  */
 @KoinInternalApi
 class KoinCoroutinesEngine(coroutineDispatcher: CoroutineDispatcher? = null) : CoroutineScope, KoinExtension {
@@ -36,7 +39,11 @@ class KoinCoroutinesEngine(coroutineDispatcher: CoroutineDispatcher? = null) : C
     private val supervisorJob = SupervisorJob()
     override val coroutineContext: CoroutineContext = supervisorJob + dispatcher
 
-    internal val startJobs = arrayListOf<Deferred<*>>()
+    private val startJobsLock = Lockable()
+    private val pendingJobs = arrayListOf<Deferred<*>>()
+
+    internal val startJobs: ArrayList<Deferred<*>>
+        get() = KoinPlatformTools.synchronized(startJobsLock) { ArrayList(pendingJobs) }
 
     private var _koin: Koin? = null
     private fun getKoin() : Koin = _koin ?: error("No Koin instance is registered for plugin $this")
@@ -48,13 +55,17 @@ class KoinCoroutinesEngine(coroutineDispatcher: CoroutineDispatcher? = null) : C
     }
 
     fun <T> launchStartJob(block: suspend CoroutineScope.() -> T) {
-        startJobs.add(async { block() })
+        val job = async { block() }
+        KoinPlatformTools.synchronized(startJobsLock) { pendingJobs.add(job) }
     }
 
     suspend fun awaitAllStartJobs() {
         getLogger().debug("$TAG - await All Start Jobs ...")
-        startJobs.awaitAll()
-        startJobs.clear()
+        val jobs = startJobs
+        jobs.awaitAll()
+        // Other callers can register new jobs while this waiter is suspended.
+        val completed = jobs.toSet()
+        KoinPlatformTools.synchronized(startJobsLock) { pendingJobs.removeAll(completed) }
     }
 
     override fun onClose() {
