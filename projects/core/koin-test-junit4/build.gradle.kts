@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    api(platform(project(":bom:koin-bom")))
     api(project(":core:koin-test"))
     api(libs.test.junit)
     testImplementation(libs.kotlin.test)
