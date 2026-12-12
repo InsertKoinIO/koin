@@ -75,6 +75,7 @@ class InstanceRegistry(val _koin: Koin) {
             saveMapping(override, mapping, factory)
 
         }
+        module.isLoadedFlag = true
     }
 
     @KoinInternalApi
@@ -220,6 +221,7 @@ class InstanceRegistry(val _koin: Koin) {
             _instances[mapping]?.dropAll()
             _instances.remove(mapping)
         }
+        module.isLoadedFlag = false
     }
 
     fun size(): Int {
