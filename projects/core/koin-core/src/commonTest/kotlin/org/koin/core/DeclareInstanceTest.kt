@@ -1,19 +1,31 @@
 package org.koin.core
 
 import org.koin.Simple
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
 import org.koin.core.error.DefinitionOverrideException
 import org.koin.core.error.NoDefinitionFoundException
 import org.koin.core.logger.Level
 import org.koin.core.qualifier.named
+import org.koin.dsl.binds
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.dsl.onClose
+import org.koin.mp.KoinPlatform
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class DeclareInstanceTest {
+
+    private open class SecondaryComponent
+
+    private class StatefulComponent : SecondaryComponent() {
+        var state: Int = 0
+    }
 
     @Test
     fun `can declare a single on the fly`() {
@@ -315,6 +327,72 @@ class DeclareInstanceTest {
         // should resolve ComponentB which depends on ComponentA via get()
         val b = scope.get<Simple.ComponentB>()
         assertEquals(a, b.a)
+    }
+
+    @Test
+    fun `declare override does not leak displaced factory state across koin restarts - issue 2412`() {
+        val sharedModule = module {
+            single { StatefulComponent() }
+        }
+
+        startKoin { printLogger(); modules(sharedModule) }
+        val first = KoinPlatform.getKoin().get<StatefulComponent>()
+        first.state = 999
+
+        KoinPlatform.getKoin().declare(StatefulComponent())
+        stopKoin()
+
+        startKoin { printLogger(); modules(sharedModule) }
+        val second = KoinPlatform.getKoin().get<StatefulComponent>()
+        stopKoin()
+
+        assertNotSame(first, second)
+        assertEquals(0, second.state)
+    }
+
+    @Test
+    fun `declare override of one binding keeps displaced factory live under its other bindings`() {
+        var closed = 0
+        val sharedModule = module {
+            single<StatefulComponent> { StatefulComponent() } onClose { closed++ } binds arrayOf(SecondaryComponent::class)
+        }
+
+        val koin = startKoin { printLogger(); modules(sharedModule) }.koin
+        try {
+            val first = koin.get<StatefulComponent>()
+
+            koin.declare<StatefulComponent>(StatefulComponent())
+
+            // the secondary binding still resolves to the displaced, still-active factory
+            val viaSecondary = koin.get<SecondaryComponent>()
+            // resolves the displaced, still-live instance, not the declared replacement
+            assertTrue(first === viaSecondary)
+            assertEquals(0, closed)
+        } finally {
+            stopKoin()
+        }
+    }
+
+    @Test
+    fun `declare override of every binding drops displaced factory and fires onClose once`() {
+        var closed = 0
+        val sharedModule = module {
+            single<StatefulComponent> { StatefulComponent() } onClose { closed++ } binds arrayOf(SecondaryComponent::class)
+        }
+
+        val koin = startKoin { printLogger(); modules(sharedModule) }.koin
+        try {
+            val first = koin.get<StatefulComponent>()
+
+            koin.declare<StatefulComponent>(StatefulComponent())
+            koin.declare<SecondaryComponent>(SecondaryComponent())
+
+            // no mapping references the displaced factory anymore: dropped, onClose fired once
+            assertEquals(1, closed)
+            assertNotSame(first, koin.get<StatefulComponent>())
+        } finally {
+            stopKoin()
+        }
     }
 
     @Test
