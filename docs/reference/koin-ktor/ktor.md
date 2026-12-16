@@ -99,7 +99,7 @@ What the plugin does:
 - **Shutdown**: when Ktor raises `ApplicationStopping` for its application, the plugin closes the Koin instance and frees the global context, so `startKoin` can be called again.
 
 :::note
-On Ktor 3.5.0 to 3.5.2, auto-reload builds the new application before it stops the previous one. If that reload fails after `install(Koin)`, Ktor keeps serving the previous application, whose Koin instance the new one has already stopped: requests fail until the next successful reload. Ktor 3.6 stops the previous application first, and [`KoinIsolated`](/docs/reference/koin-ktor/ktor-isolated) is not affected.
+On Ktor 3.5.x, auto-reload builds the new application before it stops the previous one. If that reload fails after `install(Koin)`, Ktor keeps serving the previous application, whose Koin instance the new one has already stopped: requests fail until the next successful reload. Ktor 3.6 stops the previous application first, and [`KoinIsolated`](/docs/reference/koin-ktor/ktor-isolated) is not affected.
 :::
 
 Logging, properties and other options of the configuration block are described in [Starting Koin](/docs/reference/koin-core/starting-koin).
