@@ -149,7 +149,7 @@ To run code when the scope itself closes, register a `ScopeCallback` with `scope
 `Scope` implements `AutoCloseable`, so `use { }` closes a scope you created, even when the block throws. Use it for short-lived scopes (request handling, transactions, batch jobs):
 
 ```kotlin
-getKoin().createScope("my_scope_id", named("session")).use { scope ->
+getKoin().createScope<UserSession>("my_scope_id").use { scope ->
     val sessionData: SessionData = scope.get()
 }
 // scope is closed here, even on exceptions
