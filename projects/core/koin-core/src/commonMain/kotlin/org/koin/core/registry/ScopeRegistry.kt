@@ -81,6 +81,9 @@ class ScopeRegistry(private val _koin: Koin) {
     }
 
     internal fun deleteScope(scope: Scope) {
+        val registered = _scopes[scope.id]
+        val idReusedByAnotherScope = registered != null && registered !== scope
+        if (idReusedByAnotherScope) return
         _koin.instanceRegistry.dropScopeInstances(scope)
         _scopes.remove(scope.id)
     }
