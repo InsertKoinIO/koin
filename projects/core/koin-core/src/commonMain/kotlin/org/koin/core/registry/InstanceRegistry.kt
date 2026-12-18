@@ -28,12 +28,14 @@ import org.koin.core.instance.InstanceFactory
 import org.koin.core.instance.NoClass
 import org.koin.core.instance.ScopedInstanceFactory
 import org.koin.core.instance.SingleInstanceFactory
+import org.koin.core.logger.Level
 import org.koin.core.module.Module
 import org.koin.core.module.throwOverrideError
 import org.koin.core.parameter.ParametersHolder
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.scope.Scope
 import org.koin.core.scope.ScopeID
+import org.koin.ext.getFullName
 import org.koin.mp.KoinPlatformTools.safeHashMap
 import kotlin.collections.set
 import kotlin.collections.toTypedArray
@@ -43,13 +45,16 @@ import kotlin.reflect.KClass
 @OptIn(KoinInternalApi::class)
 class InstanceRegistry(val _koin: Koin) {
 
-    private val _instances = safeHashMap<IndexKey, InstanceFactory<*>>()
-    val instances: Map<IndexKey, InstanceFactory<*>>
-        get() = _instances
+    private val index = DefinitionIndex()
+
+    val instances: Map<IndexKey, InstanceFactory<*>> = KeyedIndexView(index)
 
     private val eagerInstances = safeHashMap<Int, SingleInstanceFactory<*>>()
 
     internal fun loadModules(modules: Set<Module>, allowOverride: Boolean) {
+        var expectedKeys = 0
+        for (module in modules) expectedKeys += module.mappingsOrNull?.size ?: module.records.count
+        index.reserve(expectedKeys)
         modules.forEach { module ->
             loadModule(module, allowOverride)
             addAllEagerInstances(module)
@@ -57,23 +62,61 @@ class InstanceRegistry(val _koin: Koin) {
     }
 
     private fun addAllEagerInstances(module: Module) {
-        module.eagerInstances.forEach { factory ->
+        val eager = module.eagerInstancesOrNull ?: return
+        if (eager.isEmpty()) return
+        eager.forEach { factory ->
             eagerInstances[factory.beanDefinition.hashCode()] = factory
         }
     }
 
     internal fun createAllEagerInstances() {
+        if (eagerInstances.isEmpty()) return
         val instances = arrayListOf(*eagerInstances.values.toTypedArray())
         eagerInstances.clear()
         createEagerInstances(instances)
     }
 
+    // Typed records load under one lock, up to the first key that must go key by key, as every key once did: a logger
+    // then sees each key just before it is written, and an override rule stops the load at the key it refuses.
     private fun loadModule(module: Module, allowOverride: Boolean) {
-        module.mappings.forEach { (mapping, factory) ->
-            val hasFactoryAllowOverride = factory.beanDefinition.allowOverride == true
-            val override = allowOverride || hasFactoryAllowOverride
-            saveMapping(override, mapping, factory)
+        val records = recordsToLoad(module)
+        if (records == null) {
+            module.mappings.forEach { (mapping, factory) -> saveModuleMapping(allowOverride, mapping, factory) }
+            return
+        }
+        val loaded = if (_koin.logger.isAt(Level.DEBUG)) 0 else loadTyped(records, allowOverride)
+        for (record in loaded until records.count) saveModuleMapping(allowOverride, records.key(record), records.factory(record))
+    }
 
+    // Records first: a module publishes its mappings before it drops its records.
+    private fun recordsToLoad(module: Module): IndexRecords? {
+        val records = module.records
+        return if (module.mappingsOrNull == null && !records.hasWholeKeys) records else typedRecordsOf(module)
+    }
+
+    private fun loadTyped(records: IndexRecords, allowOverride: Boolean): Int {
+        val overridden = if (eagerInstances.isEmpty()) null else ArrayList<IndexEntry>()
+        val loaded = index.load(records, allowOverride, reportOverrides = _koin.logger.isAt(Level.WARNING), overridden)
+        overridden?.forEach { dropOverriddenEagerInstance(it.factory) }
+        return loaded
+    }
+
+    private fun saveModuleMapping(allowOverride: Boolean, mapping: IndexKey, factory: InstanceFactory<*>) {
+        saveMapping(allowOverride || factory.beanDefinition.allowOverride == true, mapping, factory)
+    }
+
+    private fun logOverride(mapping: IndexKey, factory: InstanceFactory<*>) {
+        _koin.logger.log(Level.WARNING) { "(+) override index '$mapping' -> '${factory.beanDefinition}'" }
+    }
+
+    private fun logIndexed(mapping: IndexKey, factory: InstanceFactory<*>) {
+        _koin.logger.log(Level.DEBUG) { "(+) index '$mapping' -> '${factory.beanDefinition}'" }
+    }
+
+    private fun dropOverriddenEagerInstance(factory: InstanceFactory<*>) {
+        val definition = factory.beanDefinition
+        if (eagerInstances.values.any { it.beanDefinition == definition }) {
+            eagerInstances.remove(definition.hashCode())
         }
     }
 
@@ -84,20 +127,16 @@ class InstanceRegistry(val _koin: Koin) {
         factory: InstanceFactory<*>,
         logWarning: Boolean = true,
     ) {
-        _instances[mapping]?.let {
+        if (index.findByKey(mapping) != null) {
             if (!allowOverride) {
                 throwOverrideError(factory, mapping)
             } else if (logWarning) {
-                _koin.logger.warn("(+) override index '$mapping' -> '${factory.beanDefinition}'")
-                // remove previous eager isntance too
-                val existingFactory = eagerInstances.values.firstOrNull { it.beanDefinition == factory.beanDefinition }
-                if (existingFactory != null) {
-                    eagerInstances.remove(factory.beanDefinition.hashCode())
-                }
+                logOverride(mapping, factory)
+                dropOverriddenEagerInstance(factory)
             }
         }
-        _koin.logger.debug("(+) index '$mapping' -> '${factory.beanDefinition}'")
-        _instances[mapping] = factory
+        logIndexed(mapping, factory)
+        index.put(mapping, factory)
     }
 
     private fun createEagerInstances(instances: Collection<SingleInstanceFactory<*>>) {
@@ -110,8 +149,7 @@ class InstanceRegistry(val _koin: Koin) {
         qualifier: Qualifier?,
         scopeQualifier: Qualifier,
     ): InstanceFactory<*>? {
-        val indexKey = indexKey(clazz, qualifier, scopeQualifier)
-        return _instances[indexKey]
+        return index.find(clazz.getFullName(), qualifier?.value ?: "", scopeQualifier.toString())?.factory
     }
 
     @KoinExperimentalAPI
@@ -187,28 +225,45 @@ class InstanceRegistry(val _koin: Koin) {
         }
     }
 
+    // A scoped factory comes once per key it is registered under: drop() calls onClose each time.
     internal fun dropScopeInstances(scope: Scope) {
-        val factories = _instances.values.toTypedArray()
-        factories.filterIsInstance<ScopedInstanceFactory<*>>().forEach { factory -> factory.drop(scope) }
+        val scopedFactories = ArrayList<ScopedInstanceFactory<*>>()
+        index.forEachFactory { factory ->
+            if (factory is ScopedInstanceFactory<*>) scopedFactories.add(factory)
+        }
+        scopedFactories.forEach { factory -> factory.drop(scope) }
     }
 
     internal fun close() {
-        val factories = _instances.values.toTypedArray()
-        factories.forEach { factory -> factory.dropAll() }
-        _instances.clear()
+        index.factories().forEach { factory -> factory.dropAll() }
+        index.clear()
     }
 
     internal fun <T> getAll(clazz: KClass<*>, instanceContext: ResolutionContext): List<T> {
-        val factories = _instances.values
-            .filter { factory ->
-                (factory.beanDefinition.scopeQualifier == instanceContext.scope.scopeQualifier ||
-                    factory.beanDefinition.scopeQualifier == instanceContext.scope.scopeArchetype
-                ) &&
-                (factory.beanDefinition.primaryType == clazz || factory.beanDefinition.secondaryTypes.contains(clazz))
+        val scopeQualifier = instanceContext.scope.scopeQualifier
+        val scopeArchetype = instanceContext.scope.scopeArchetype
+
+        // A factory is registered under one key per type it declares, hence the identity dedup.
+        val matched = ArrayList<InstanceFactory<*>>()
+        val seen = FactoryIdentitySet()
+        index.forEachFactory { factory ->
+            val definition = factory.beanDefinition
+            val inScope = definition.scopeQualifier == scopeQualifier || definition.scopeQualifier == scopeArchetype
+            if (inScope && (definition.primaryType == clazz || definition.secondaryTypes.contains(clazz)) && seen.add(factory)) {
+                matched.add(factory)
             }
-            .distinct()
-//            .sortedWith(compareBy({ it.beanDefinition.toString() }))
-        return factories.mapNotNull { it.get(instanceContext) as? T }
+        }
+
+        // Resolution stays a second phase on purpose: a definition can call declare() while it is being created.
+        val instances = ArrayList<T>(matched.size)
+        for (factory in matched) {
+            val instance = factory.get(instanceContext)
+            if (instance != null) {
+                @Suppress("UNCHECKED_CAST")
+                instances.add(instance as T)
+            }
+        }
+        return instances
     }
 
     internal fun unloadModules(modules: Set<Module>) {
@@ -216,15 +271,30 @@ class InstanceRegistry(val _koin: Koin) {
     }
 
     private fun unloadModule(module: Module) {
-        module.mappings.keys.forEach { mapping ->
-            _instances[mapping]?.dropAll()
-            _instances.remove(mapping)
+        // Records first: a module publishes its mappings before it drops its records.
+        val records = module.records
+        val keyed = module.mappingsOrNull
+        if (keyed != null) {
+            keyed.keys.forEach { key -> dropAndRemove(index.findByKey(key)) }
+            return
+        }
+        for (record in 0 until records.count) {
+            val entry = if (records.isWholeKey(record)) {
+                index.findByKey(records.key(record))
+            } else {
+                index.find(records.className(record), records.qualifierKey(record), records.scopeKey(record))
+            }
+            dropAndRemove(entry)
         }
     }
 
-    fun size(): Int {
-        return _instances.size
+    private fun dropAndRemove(entry: IndexEntry?) {
+        if (entry == null) return
+        entry.factory.dropAll()
+        index.remove(entry)
     }
 
-
+    fun size(): Int {
+        return index.size
+    }
 }

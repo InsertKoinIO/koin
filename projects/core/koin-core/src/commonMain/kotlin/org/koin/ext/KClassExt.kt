@@ -21,9 +21,13 @@ import kotlin.reflect.KClass
 /**
  * Give full class qualifier
  */
-fun KClass<*>.getFullName(): String {
+fun KClass<*>.getFullName(): String = platformFullName()
+
+internal fun KClass<*>.cachedFullName(): String {
     return classNames[this] ?: saveCache()
 }
+
+internal expect fun KClass<*>.platformFullName(): String
 
 fun KClass<*>.saveCache(): String {
     val name = KoinPlatformTools.getClassName(this)

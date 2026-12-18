@@ -23,6 +23,7 @@ import org.koin.core.component.getScopeName
 import org.koin.core.error.ScopeNotCreatedException
 import org.koin.core.extension.ExtensionManager
 import org.koin.core.logger.EmptyLogger
+import org.koin.core.logger.Level
 import org.koin.core.logger.Logger
 import org.koin.core.module.Module
 import org.koin.core.module.flatten
@@ -39,11 +40,10 @@ import org.koin.core.resolution.InstanceResolver
 import org.koin.core.resolution.ResolutionExtension
 import org.koin.core.scope.Scope
 import org.koin.core.scope.ScopeID
-import org.koin.core.time.inMs
 import org.koin.mp.KoinPlatformTools
 import org.koin.mp.generateId
+import org.koin.mp.measureMillis
 import kotlin.reflect.KClass
-import kotlin.time.measureTime
 
 /**
  * Koin
@@ -350,10 +350,13 @@ class Koin {
      * Create Single instances Definitions marked as createdAtStart
      */
     fun createEagerInstances() {
-        logger.debug("Create eager instances ...")
-        val duration = measureTime {
+        // Timed only for a logger that prints it: on a cold start the timing costs more than the empty pass it measures.
+        if (!logger.isAt(Level.DEBUG)) {
             instanceRegistry.createAllEagerInstances()
+            return
         }
-        logger.debug("Created eager instances in ${duration.inMs} ms")
+        logger.debug("Create eager instances ...")
+        val durationMs = measureMillis { instanceRegistry.createAllEagerInstances() }
+        logger.log(Level.DEBUG) { "Created eager instances in $durationMs ms" }
     }
 }
