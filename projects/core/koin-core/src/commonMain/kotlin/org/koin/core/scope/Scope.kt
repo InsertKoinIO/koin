@@ -34,6 +34,7 @@ import org.koin.core.resolution.InstanceResolver
 import org.koin.core.time.inMs
 import org.koin.ext.getFullName
 import org.koin.mp.KoinPlatformTools
+import org.koin.mp.withLockInline
 import org.koin.mp.Lockable
 import org.koin.mp.ThreadLocal
 import kotlin.concurrent.Volatile
@@ -73,7 +74,7 @@ class Scope(
 
     @KoinInternalApi
     internal val parameterStack: ThreadLocal<ArrayDeque<ParametersHolder>>
-        get() = _parameterStack ?: KoinPlatformTools.synchronized(this) {
+        get() = _parameterStack ?: withLockInline {
             _parameterStack ?: ThreadLocal<ArrayDeque<ParametersHolder>>().also { _parameterStack = it }
         }
 
@@ -406,7 +407,9 @@ class Scope(
     fun <T> getAll(clazz: KClass<*>): List<T> {
         val context = ResolutionContext(_koin.logger, this, clazz)
         context.scopeArchetype = this.scopeArchetype
-        return _koin.instanceRegistry.getAll<T>(clazz, context) + linkedScopes.flatMap { scope -> scope.getAll(clazz) }
+        val own = _koin.instanceRegistry.getAll<T>(clazz, context)
+        if (linkedScopes.isEmpty()) return own
+        return own + linkedScopes.flatMap { scope -> scope.getAll(clazz) }
     }
 
     /**
@@ -432,7 +435,7 @@ class Scope(
     /**
      * Close all instances from this scope
      */
-    override fun close() = KoinPlatformTools.synchronized(this) {
+    override fun close() = withLockInline {
         _koin.logger.log(Level.DEBUG) { "|- (-) Scope - id:'$id'" }
 
         _callbacks.forEach { it.onScopeClose(this) }
