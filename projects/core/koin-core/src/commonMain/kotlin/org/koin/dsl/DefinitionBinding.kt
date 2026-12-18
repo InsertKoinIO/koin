@@ -18,7 +18,6 @@ package org.koin.dsl
 import org.koin.core.definition.Callbacks
 import org.koin.core.definition.KoinDefinition
 import org.koin.core.definition.OnCloseCallback
-import org.koin.core.definition.indexKey
 import org.koin.core.module.OptionDslMarker
 import kotlin.reflect.KClass
 
@@ -36,8 +35,7 @@ import kotlin.reflect.KClass
 infix fun <S : Any> KoinDefinition<out S>.bind(clazz: KClass<S>): KoinDefinition<out S> {
     val def = factory.beanDefinition
     def.addSecondaryType(clazz)
-    val mapping = indexKey(clazz, def.qualifier, def.scopeQualifier)
-    module.saveMapping(mapping, factory)
+    module.indexType(clazz, factory)
     return this
 }
 
@@ -89,8 +87,7 @@ infix fun KoinDefinition<*>.binds(classes: Array<KClass<*>>): KoinDefinition<*> 
     val def = factory.beanDefinition
     classes.forEach { clazz ->
         def.addSecondaryType(clazz)
-        val mapping = indexKey(clazz, def.qualifier, def.scopeQualifier)
-        module.saveMapping(mapping, factory)
+        module.indexType(clazz, factory)
     }
     return this
 }

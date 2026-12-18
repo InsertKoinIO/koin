@@ -24,13 +24,16 @@ import org.koin.core.instance.ScopedInstanceFactory
 import org.koin.core.instance.SingleInstanceFactory
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.qualifier.TypeQualifier
+import org.koin.core.registry.IndexRecords
 import org.koin.core.registry.ScopeRegistry.Companion.rootScopeQualifier
 import org.koin.dsl.ScopeDSL
+import org.koin.ext.getFullName
 import org.koin.mp.KoinPlatformTools
 import org.koin.mp.Lockable
 import org.koin.mp.withLockInline
 import org.koin.mp.generateId
 import kotlin.concurrent.Volatile
+import kotlin.reflect.KClass
 
 // Guards the first read of a module's lazy members: two first readers must get the same value.
 private val moduleStateLock = Lockable()
@@ -71,12 +74,38 @@ class Module(
     internal val eagerInstancesOrNull: Set<SingleInstanceFactory<*>>?
         get() = _eagerInstances
 
+    // The registry loads from these, so no String key is built unless [mappings] is read. Once it is, the map is the
+    // module's index and the records are dropped: they would keep what a caller removes from the map.
+    @Volatile
+    internal var records = IndexRecords()
+        private set
+
+    @Volatile
+    private var materializedMappings: LinkedHashMap<IndexKey, InstanceFactory<*>>? = null
+
+    // Once read, the returned map is the module's index: callers can keep it and change it.
     @KoinInternalApi
-    val mappings = LinkedHashMap<IndexKey, InstanceFactory<*>>()
+    val mappings: LinkedHashMap<IndexKey, InstanceFactory<*>>
+        get() = materializedMappings ?: moduleStateLock.withLockInline { materializedMappings ?: materializeMappings() }
+
+    internal val mappingsOrNull: LinkedHashMap<IndexKey, InstanceFactory<*>>?
+        get() = materializedMappings
 
     val isLoaded: Boolean
-        get() = mappings.isNotEmpty()
+        get() {
+            val held = records
+            return materializedMappings?.isNotEmpty() ?: (held.count > 0)
+        }
 
+    private fun materializeMappings(): LinkedHashMap<IndexKey, InstanceFactory<*>> {
+        val held = records
+        val keyed = LinkedHashMap<IndexKey, InstanceFactory<*>>()
+        for (record in 0 until held.count) keyed[held.key(record)] = held.factory(record)
+        // Published before the records go: a reader still holding them has every key.
+        materializedMappings = keyed
+        records = IndexRecords()
+        return keyed
+    }
 
     @Volatile
     private var _scopes: LinkedHashSet<Qualifier>? = null
@@ -155,18 +184,25 @@ class Module(
 
     @KoinInternalApi
     fun indexPrimaryType(instanceFactory: InstanceFactory<*>) {
-        val def = instanceFactory.beanDefinition
-        val mapping = indexKey(def.primaryType, def.qualifier, def.scopeQualifier)
-        saveMapping(mapping, instanceFactory)
+        indexType(instanceFactory.beanDefinition.primaryType, instanceFactory)
     }
 
     @KoinInternalApi
     fun indexSecondaryTypes(instanceFactory: InstanceFactory<*>) {
+        // By index: one iterator per bind() adds up on large graphs.
+        val types = instanceFactory.beanDefinition.secondaryTypes
+        for (i in types.indices) indexType(types[i], instanceFactory)
+    }
+
+    // Qualifier and scope are read now: a later change of the definition's qualifier leaves this record as it is.
+    internal fun indexType(clazz: KClass<*>, instanceFactory: InstanceFactory<*>) {
         val def = instanceFactory.beanDefinition
-        def.secondaryTypes.forEach { clazz ->
-            val mapping = indexKey(clazz, def.qualifier, def.scopeQualifier)
-            saveMapping(mapping, instanceFactory)
+        val keyed = materializedMappings
+        if (keyed != null) {
+            keyed[indexKey(clazz, def.qualifier, def.scopeQualifier)] = instanceFactory
+            return
         }
+        records.add(clazz.getFullName(), def.qualifier?.value ?: "", def.scopeQualifier.toString(), instanceFactory)
     }
 
     @KoinInternalApi
@@ -176,7 +212,12 @@ class Module(
 
     @PublishedApi
     internal fun saveMapping(mapping: IndexKey, factory: InstanceFactory<*>) {
-        mappings[mapping] = factory
+        val keyed = materializedMappings
+        if (keyed != null) {
+            keyed[mapping] = factory
+            return
+        }
+        records.addWholeKey(mapping, factory)
     }
 
     /**

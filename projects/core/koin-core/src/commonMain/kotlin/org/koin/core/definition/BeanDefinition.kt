@@ -61,7 +61,8 @@ class BeanDefinition<T>(
     // must return the same instance across addSecondaryType(), which
     // BeanDefinitionSecondaryTypesTest.getter_is_stable_across_binds pins as a 4.2.2 contract.
     // Handing back a shared emptyList() until the first bind() would break that identity.
-    private val _secondaryTypes: MutableList<KClass<*>> = secondaryTypes.toMutableList()
+    private val _secondaryTypes: MutableList<KClass<*>> =
+        if (secondaryTypes.isEmpty()) ArrayList(0) else ArrayList(secondaryTypes)
 
     var secondaryTypes: List<KClass<*>>
         get() = _secondaryTypes
