@@ -27,7 +27,13 @@ import org.koin.core.qualifier.TypeQualifier
 import org.koin.core.registry.ScopeRegistry.Companion.rootScopeQualifier
 import org.koin.dsl.ScopeDSL
 import org.koin.mp.KoinPlatformTools
+import org.koin.mp.Lockable
+import org.koin.mp.withLockInline
 import org.koin.mp.generateId
+import kotlin.concurrent.Volatile
+
+// Guards the first read of a module's lazy members: two first readers must get the same value.
+private val moduleStateLock = Lockable()
 
 /**
  * Koin Module
@@ -42,10 +48,28 @@ class Module(
     @PublishedApi
     internal val _createdAtStart: Boolean = false,
 ) {
-    val id = KoinPlatformTools.generateId()
+    @Volatile
+    private var generatedId: String? = null
 
-    var eagerInstances = LinkedHashSet<SingleInstanceFactory<*>>()
-        internal set
+    // Generated on first read: nothing at startup reads it, and a random id per module is not free
+    val id: String
+        get() = generatedId ?: moduleStateLock.withLockInline { generatedId ?: KoinPlatformTools.generateId().also { generatedId = it } }
+
+    // Created on first use: most modules declare no eager definition, scope or include. Volatile: a module built
+    // on one thread is often loaded on another.
+    @Volatile
+    private var _eagerInstances: LinkedHashSet<SingleInstanceFactory<*>>? = null
+
+    var eagerInstances: LinkedHashSet<SingleInstanceFactory<*>>
+        get() = _eagerInstances ?: moduleStateLock.withLockInline {
+            _eagerInstances ?: LinkedHashSet<SingleInstanceFactory<*>>().also { _eagerInstances = it }
+        }
+        internal set(value) {
+            _eagerInstances = value
+        }
+
+    internal val eagerInstancesOrNull: Set<SingleInstanceFactory<*>>?
+        get() = _eagerInstances
 
     @KoinInternalApi
     val mappings = LinkedHashMap<IndexKey, InstanceFactory<*>>()
@@ -54,11 +78,25 @@ class Module(
         get() = mappings.isNotEmpty()
 
 
-    @KoinInternalApi
-    val scopes = LinkedHashSet<Qualifier>()
+    @Volatile
+    private var _scopes: LinkedHashSet<Qualifier>? = null
 
     @KoinInternalApi
-    val includedModules = mutableListOf<Module>()
+    val scopes: LinkedHashSet<Qualifier>
+        get() = _scopes ?: moduleStateLock.withLockInline { _scopes ?: LinkedHashSet<Qualifier>().also { _scopes = it } }
+
+    internal val scopesOrNull: Set<Qualifier>?
+        get() = _scopes
+
+    @Volatile
+    private var _includedModules: MutableList<Module>? = null
+
+    @KoinInternalApi
+    val includedModules: MutableList<Module>
+        get() = _includedModules ?: moduleStateLock.withLockInline { _includedModules ?: ArrayList<Module>().also { _includedModules = it } }
+
+    internal val includedModulesOrNull: List<Module>?
+        get() = _includedModules
 
     /**
      * A collection of [Module] from which the current [Module] is compose.
@@ -180,8 +218,9 @@ class Module(
         return id == other.id
     }
 
+    // Two modules are equal only when they are the same instance (ids are unique), so the identity hash is consistent with equals
     override fun hashCode(): Int {
-        return id.hashCode()
+        return super.hashCode()
     }
 }
 
@@ -253,11 +292,13 @@ fun flatten(modules: List<Module>): Set<Module> {
     // This is actually a DFS traversal of the module graph,
     // but we're using a stack instead of recursion to avoid stack overflows and performance overhead.
 
+    // A plain list as the stack: no ArrayDeque or reversed view to load while Koin starts.
     val flatten = linkedSetOf<Module>()
-    val stack = ArrayDeque(modules.asReversed())
+    val stack = ArrayList(modules)
+    stack.reverse()
 
     while (stack.isNotEmpty()) {
-        val current = stack.removeLast()
+        val current = stack.removeAt(stack.lastIndex)
 
         // If the module is already in the set, that means we've already visited it, so we can skip it.
         if (!flatten.add(current)) {
@@ -265,10 +306,14 @@ fun flatten(modules: List<Module>): Set<Module> {
         }
 
         // Add all the included modules to the stack if they haven't been visited yet.
-        for (module in current.includedModules.asReversed()) {
+        val included = current.includedModulesOrNull ?: continue
+        var index = included.size - 1
+        while (index >= 0) {
+            val module = included[index]
             if (module !in flatten) {
-                stack += module
+                stack.add(module)
             }
+            index--
         }
     }
 

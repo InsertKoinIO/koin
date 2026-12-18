@@ -104,7 +104,7 @@ class ScopeRegistry(private val _koin: Koin) {
     }
 
     private fun loadModule(module: Module) {
-        _scopeDefinitions.addAll(module.scopes)
+        module.scopesOrNull?.let { if (it.isNotEmpty()) _scopeDefinitions.addAll(it) }
     }
 
     companion object {

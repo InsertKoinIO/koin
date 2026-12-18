@@ -99,7 +99,7 @@ class InstanceRegistry(val _koin: Koin) {
     }
 
     private fun addAllEagerInstances(module: Module) {
-        module.eagerInstances.forEach { factory ->
+        module.eagerInstancesOrNull?.forEach { factory ->
             eagerInstances[factory.beanDefinition.hashCode()] = factory
         }
     }
