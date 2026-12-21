@@ -16,7 +16,6 @@
 package org.koin.core.registry
 
 import org.koin.core.instance.InstanceFactory
-import org.koin.ext.getFullName
 
 private const val INITIAL_TABLE_SIZE = 16
 
@@ -35,8 +34,7 @@ internal class FactoryIdentitySet {
 
     private fun insert(into: Array<InstanceFactory<*>?>, factory: InstanceFactory<*>): Boolean {
         val mask = into.size - 1
-        // By class name: a definition's own hashCode() runs its qualifiers' code.
-        var index = spread(factory.beanDefinition.primaryType.getFullName().hashCode()) and mask
+        var index = homeOf(factory) and mask
         while (true) {
             val present = into[index]
             if (present == null) {
@@ -54,5 +52,17 @@ internal class FactoryIdentitySet {
         return grown
     }
 
-    private fun spread(hash: Int): Int = hash xor (hash ushr 16)
+    // For tests: how far probing walks, which a hash piling one class at one place makes quadratic.
+    fun probeDistance(): Long {
+        val mask = table.size - 1
+        var total = 0L
+        for (position in table.indices) {
+            val factory = table[position] ?: continue
+            total += (position - (homeOf(factory) and mask)) and mask
+        }
+        return total
+    }
+
+    // By its definition's identity: the definition's own hashCode() runs its qualifiers' code, and the definition is never locked.
+    private fun homeOf(factory: InstanceFactory<*>): Int = spreadHash(factory.beanDefinition.identityHash())
 }

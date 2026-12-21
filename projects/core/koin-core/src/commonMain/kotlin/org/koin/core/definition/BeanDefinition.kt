@@ -128,6 +128,9 @@ class BeanDefinition<T>(
         return hasType(clazz) && this.qualifier == qualifier && this.scopeQualifier == scopeDefinition
     }
 
+    // Identity hash for identity sets: never runs the qualifiers' code.
+    internal fun identityHash(): Int = super.hashCode()
+
     override fun hashCode(): Int {
         var result = qualifier?.hashCode() ?: 0
         result = 31 * result + primaryType.hashCode()

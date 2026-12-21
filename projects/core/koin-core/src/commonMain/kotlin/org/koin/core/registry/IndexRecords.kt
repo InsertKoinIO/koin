@@ -47,7 +47,7 @@ internal class IndexRecords(expectedRecords: Int = 0) {
     // One bit per class name hash: a class not seen yet in this module needs no search.
     private var classNameBits = 0L
 
-    // Past MAX_SCANNED_RECORDS: record number + 1, by class name hash, open addressing.
+    // Past MAX_SCANNED_RECORDS: record number + 1, by whole key hash, open addressing.
     private var typedPositions: IntArray? = null
 
     // From the first String key on: every record by its String key, the only way to compare the two kinds.
@@ -67,8 +67,15 @@ internal class IndexRecords(expectedRecords: Int = 0) {
             return
         }
         val hash = className.hashCode()
-        val existing = typedRecordOf(hash, className, qualifierKey, scopeKey)
-        if (existing >= 0) setFactory(existing, factory) else indexTyped(append(className, qualifierKey, scopeKey, factory), hash)
+        val table = typedPositions
+        if (table == null) {
+            val existing = scannedRecordOf(hash, className, qualifierKey, scopeKey)
+            if (existing >= 0) setFactory(existing, factory) else indexScanned(append(className, qualifierKey, scopeKey, factory), hash)
+        } else {
+            val home = homeOf(hash, qualifierKey, scopeKey)
+            val existing = tableRecordOf(table, home, hash, className, qualifierKey, scopeKey)
+            if (existing >= 0) setFactory(existing, factory) else indexInTable(table, append(className, qualifierKey, scopeKey, factory), home)
+        }
     }
 
     fun addWholeKey(key: IndexKey, factory: InstanceFactory<*>) {
@@ -103,9 +110,7 @@ internal class IndexRecords(expectedRecords: Int = 0) {
         slots[record * SLOTS_PER_RECORD + 3] = factory
     }
 
-    private fun typedRecordOf(hash: Int, className: String, qualifierKey: String, scopeKey: String): Int {
-        val table = typedPositions
-        if (table != null) return tableRecordOf(table, hash, className, qualifierKey, scopeKey)
+    private fun scannedRecordOf(hash: Int, className: String, qualifierKey: String, scopeKey: String): Int {
         if ((classNameBits and bitOf(hash)) == 0L) return -1
         for (record in 0 until count) {
             if (isTypedRecord(record, hash, className, qualifierKey, scopeKey)) return record
@@ -113,9 +118,9 @@ internal class IndexRecords(expectedRecords: Int = 0) {
         return -1
     }
 
-    private fun tableRecordOf(table: IntArray, hash: Int, className: String, qualifierKey: String, scopeKey: String): Int {
+    private fun tableRecordOf(table: IntArray, home: Int, hash: Int, className: String, qualifierKey: String, scopeKey: String): Int {
         val mask = table.size - 1
-        var position = spread(hash) and mask
+        var position = home and mask
         while (true) {
             val stored = table[position]
             if (stored == 0) return -1
@@ -131,32 +136,50 @@ internal class IndexRecords(expectedRecords: Int = 0) {
             slots[slot + 1] == qualifierKey && slots[slot + 2] == scopeKey
     }
 
-    private fun indexTyped(record: Int, hash: Int) {
+    private fun indexScanned(record: Int, hash: Int) {
         classNameBits = classNameBits or bitOf(hash)
-        val table = typedPositions
-        if (table != null) {
-            if (2 * count > table.size) typedPositions = typedTable() else insert(table, record, hash)
-        } else if (count > MAX_SCANNED_RECORDS) {
-            typedPositions = typedTable()
-        }
+        if (count > MAX_SCANNED_RECORDS) typedPositions = typedTable()
+    }
+
+    private fun indexInTable(table: IntArray, record: Int, home: Int) {
+        if (2 * count > table.size) typedPositions = typedTable() else insert(table, record, home)
     }
 
     private fun typedTable(): IntArray {
         val table = IntArray((4 * count).takeHighestOneBit())
-        for (record in 0 until count) insert(table, record, className(record).hashCode())
+        for (record in 0 until count) insert(table, record, homeOf(record))
         return table
     }
 
-    private fun insert(table: IntArray, record: Int, hash: Int) {
+    private fun insert(table: IntArray, record: Int, home: Int) {
         val mask = table.size - 1
-        var position = spread(hash) and mask
+        var position = home and mask
         while (table[position] != 0) position = (position + 1) and mask
         table[position] = record + 1
     }
 
+    // For tests: how far probing walks, which a hash piling one class at one place makes quadratic; null without a table.
+    fun typedProbeDistance(): Long? {
+        val table = typedPositions ?: return null
+        val mask = table.size - 1
+        var total = 0L
+        for (position in table.indices) {
+            val stored = table[position]
+            if (stored != 0) total += (position - (homeOf(stored - 1) and mask)) and mask
+        }
+        return total
+    }
+
     private fun bitOf(hash: Int): Long = 1L shl (hash and 63)
 
-    private fun spread(hash: Int): Int = hash xor (hash ushr 16)
+    private fun homeOf(record: Int): Int = homeOf(className(record).hashCode(), qualifierKey(record), scopeKey(record))
+
+    // Where a key starts its search: by its whole key, so one class under many qualifiers or scopes does not pile up at one place.
+    private fun homeOf(classNameHash: Int, qualifierKey: String, scopeKey: String): Int {
+        val keyHash = if (qualifierKey.isEmpty() && scopeKey == ROOT_SCOPE_KEY) classNameHash
+        else combineHashes(combineHashes(classNameHash, qualifierKey.hashCode()), scopeKey.hashCode())
+        return spreadHash(keyHash)
+    }
 
     // Only for a registry already holding String keys: a ':' in a class name could make one of them.
     fun hasClassNameWithColon(): Boolean {
