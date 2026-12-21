@@ -30,13 +30,17 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
     @Volatile
     private var value: T? = null
 
-    private fun getValue(): T = value ?: error("Single instance created couldn't return value")
+    private fun noValue(): Nothing = error("Single instance created couldn't return value")
 
     override fun isCreated(context: ResolutionContext?): Boolean = (value != null)
 
+    // Under the same lock as the creation: a drop never lands between a creation and the read of its
+    // result, and an instance being created is closed once it is stored, not left behind.
     override fun drop(scope: Scope?) {
-        beanDefinition.callbacks.onClose?.invoke(value)
-        value = null
+        withLockInline {
+            beanDefinition.callbacks.onClose?.invoke(value)
+            value = null
+        }
     }
 
     override fun dropAll() {
@@ -44,23 +48,23 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
     }
 
     override fun create(context: ResolutionContext): T {
-        return if (value == null) {
-            super.create(context)
-        } else {
-            getValue()
-        }
+        return value ?: super.create(context)
     }
 
     override fun get(context: ResolutionContext): T {
-        // Fast path: check if already created without locking
-        if (!isCreated(context)) {
-            withLockInline {
-                // Double-check inside lock to avoid race condition
-                if (!isCreated(context)) {
-                    value = create(context)
-                }
+        // Fast path: already created, no locking. `value` is read once: a concurrent drop can't
+        // clear it between the check and the use.
+        value?.let { return it }
+        return withLockInline {
+            // Double-check inside lock to avoid race condition
+            val existing = value
+            if (existing != null) {
+                existing
+            } else {
+                val created = create(context)
+                value = created
+                created ?: noValue()
             }
         }
-        return getValue()
     }
 }
