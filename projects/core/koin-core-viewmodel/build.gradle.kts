@@ -50,12 +50,15 @@ kotlin {
     tvosArm64()
     tvosSimulatorArm64()
     tvosX64()
+    watchosArm64()
+    watchosDeviceArm64()
+    watchosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
             api(project(":core:koin-core"))
-            api(libs.jb.lifecycleViewmodel)
-            api(libs.jb.lifecycleViewmodelSavedState)
+            api(libs.androidx.lifecycleViewmodel)
+            api(libs.androidx.lifecycleViewmodelSavedState)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
