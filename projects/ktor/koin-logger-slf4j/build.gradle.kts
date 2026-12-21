@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    api(platform(project(":bom:koin-bom")))
     api(project(":core:koin-core"))
     api(libs.ktor.slf4j)
 }

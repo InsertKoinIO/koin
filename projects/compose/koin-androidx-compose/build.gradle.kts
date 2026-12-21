@@ -40,6 +40,7 @@ tasks.withType<KotlinCompile>().all {
 }
 
 dependencies {
+    api(platform(project(":bom:koin-bom")))
     api(project(":compose:koin-compose"))
     api(project(":compose:koin-compose-viewmodel"))
 }

@@ -38,6 +38,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             api(project(":core:koin-core"))
             // Ktor
             implementation(libs.ktor.core)

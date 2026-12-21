@@ -9,6 +9,10 @@ kotlin {
 
     jvm()
 
+    sourceSets.commonMain.dependencies {
+        api(project.dependencies.platform(project(":bom:koin-bom")))
+    }
+
     js(IR) {
         nodejs()
         browser()

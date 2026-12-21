@@ -43,6 +43,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project.dependencies.platform(project(":bom:koin-bom")))
             api(project(":core:koin-core"))
             api(libs.jb.composeRuntime)
             api(libs.jb.composeFoundation)
