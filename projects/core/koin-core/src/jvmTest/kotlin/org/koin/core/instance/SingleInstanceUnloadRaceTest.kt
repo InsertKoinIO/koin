@@ -1,6 +1,8 @@
 package org.koin.core.instance
 
 import org.koin.Simple
+import org.koin.core.Koin
+import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -16,9 +18,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.fail
 
-// A module unload racing the first creation of one of its singles. The unload must wait for the
-// creation to finish, then close the instance that was created: no internal exception for the
-// caller, and no instance left behind that onClose never saw.
+// A module unload, or the close of Koin, racing the first creation of one of its singles. The unload
+// must wait for the creation to finish, then close the instance that was created: no internal
+// exception for the caller, and no instance left behind that onClose never saw.
 //
 // One window stays open on purpose: the factory stays registered until its drop is done, so that
 // onClose still sees its own definition. A lookup that finds it after the drop but before it is
@@ -27,6 +29,23 @@ class SingleInstanceUnloadRaceTest {
 
     @Test
     fun unload_during_first_creation_closes_the_created_instance() {
+        closeDuringFirstCreation(
+            close = { koin, loaded -> koin.unloadModules(listOf(loaded)) },
+            afterwards = { koin ->
+                assertNull(koin.getOrNull<Simple.ComponentA>(), "the unloaded definition must be gone")
+            },
+        )
+    }
+
+    @Test
+    fun close_during_first_creation_closes_the_created_instance() {
+        closeDuringFirstCreation(close = { koin, _ -> koin.close() })
+    }
+
+    private fun closeDuringFirstCreation(
+        close: (Koin, Module) -> Unit,
+        afterwards: (Koin) -> Unit = {},
+    ) {
         val creationStarted = CountDownLatch(1)
         val allowCreation = CountDownLatch(1)
         val closed = CopyOnWriteArrayList<Simple.ComponentA?>()
@@ -53,12 +72,12 @@ class SingleInstanceUnloadRaceTest {
         val unloadError = AtomicReference<Throwable>()
         val unloader = thread(isDaemon = true) {
             try {
-                koin.unloadModules(listOf(loaded))
+                close(koin, loaded)
             } catch (e: Throwable) {
                 unloadError.set(e)
             }
         }
-        // Fixed: the unloader waits on the factory, held by the creating thread. Unfixed: it drops
+        // Fixed: the closing thread waits on the factory, held by the creating thread. Unfixed: it drops
         // right away and finishes while the instance is still being created.
         awaitBlockedOrTerminated(unloader)
 
@@ -67,11 +86,11 @@ class SingleInstanceUnloadRaceTest {
         unloader.join(JOIN_TIMEOUT_MILLIS)
 
         readerError.get()?.let { throw AssertionError("lookup failed", it) }
-        unloadError.get()?.let { throw AssertionError("unload failed", it) }
+        unloadError.get()?.let { throw AssertionError("close failed", it) }
         val instance = assertNotNull(resolved.get(), "the lookup that created the single must get it")
         assertEquals(1, closed.size, "onClose must run exactly once, saw $closed")
         assertSame(instance, closed.single(), "onClose must receive the instance that was created")
-        assertNull(koin.getOrNull<Simple.ComponentA>(), "the unloaded definition must be gone")
+        afterwards(koin)
     }
 
     private fun awaitOrFail(latch: CountDownLatch, message: String) {
@@ -81,7 +100,7 @@ class SingleInstanceUnloadRaceTest {
     private fun awaitBlockedOrTerminated(target: Thread) {
         val deadline = System.nanoTime() + JOIN_TIMEOUT_MILLIS * 1_000_000L
         while (target.state != Thread.State.BLOCKED && target.state != Thread.State.TERMINATED) {
-            if (System.nanoTime() > deadline) fail("unload neither blocked nor finished, state ${target.state}")
+            if (System.nanoTime() > deadline) fail("closing neither blocked nor finished, state ${target.state}")
             Thread.onSpinWait()
         }
     }
