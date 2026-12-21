@@ -30,6 +30,11 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
     @Volatile
     private var value: T? = null
 
+    // True while get() runs the definition, under the lock. Read by a drop that is about to wait for it.
+    @Volatile
+    internal var isBeingCreated: Boolean = false
+        private set
+
     private fun noValue(): Nothing = error("Single instance created couldn't return value")
 
     override fun isCreated(context: ResolutionContext?): Boolean = (value != null)
@@ -61,9 +66,14 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
             if (existing != null) {
                 existing
             } else {
-                val created = create(context)
-                value = created
-                created ?: noValue()
+                isBeingCreated = true
+                try {
+                    val created = create(context)
+                    value = created
+                    created ?: noValue()
+                } finally {
+                    isBeingCreated = false
+                }
             }
         }
     }
