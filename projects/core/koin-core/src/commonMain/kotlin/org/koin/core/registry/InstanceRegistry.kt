@@ -84,20 +84,27 @@ class InstanceRegistry(val _koin: Koin) {
         factory: InstanceFactory<*>,
         logWarning: Boolean = true,
     ) {
-        _instances[mapping]?.let {
-            if (!allowOverride) {
-                throwOverrideError(factory, mapping)
-            } else if (logWarning) {
-                _koin.logger.warn("(+) override index '$mapping' -> '${factory.beanDefinition}'")
-                // remove previous eager isntance too
-                val existingFactory = eagerInstances.values.firstOrNull { it.beanDefinition == factory.beanDefinition }
-                if (existingFactory != null) {
-                    eagerInstances.remove(factory.beanDefinition.hashCode())
-                }
+        val displaced = _instances[mapping]
+        if (displaced != null && !allowOverride) {
+            throwOverrideError(factory, mapping)
+        }
+        if (displaced != null && logWarning) {
+            _koin.logger.warn("(+) override index '$mapping' -> '${factory.beanDefinition}'")
+            // remove previous eager isntance too
+            val existingFactory = eagerInstances.values.firstOrNull { it.beanDefinition == factory.beanDefinition }
+            if (existingFactory != null) {
+                eagerInstances.remove(factory.beanDefinition.hashCode())
             }
         }
         _koin.logger.debug("(+) index '$mapping' -> '${factory.beanDefinition}'")
         _instances[mapping] = factory
+        // drop the displaced factory's cached state, as it can still be
+        // referenced from module mappings and survive Koin restart.
+        // keep it alive while it is still bound under another mapping
+        // (e.g. a secondary binding not covered by this override)
+        if (displaced != null && displaced !== factory && _instances.values.none { it === displaced }) {
+            displaced.dropAll()
+        }
     }
 
     private fun createEagerInstances(instances: Collection<SingleInstanceFactory<*>>) {
