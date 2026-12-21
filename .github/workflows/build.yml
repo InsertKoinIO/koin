@@ -52,4 +52,4 @@ jobs:
         uses: ./.github/actions/prepare-env
 
       - name: Test
-        run: cd projects && ./gradlew :core:koin-core:macosX64Test --no-daemon --stacktrace
+        run: cd projects && ./gradlew :core:koin-core:macosArm64Test --no-daemon --stacktrace
