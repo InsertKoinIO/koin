@@ -235,7 +235,7 @@ class InstanceRegistry(val _koin: Koin) {
     }
 
     internal fun close() {
-        index.factories().forEach { factory -> factory.dropAll() }
+        index.factories().forEach { factory -> dropAll(factory) }
         index.clear()
     }
 
@@ -290,8 +290,17 @@ class InstanceRegistry(val _koin: Koin) {
 
     private fun dropAndRemove(entry: IndexEntry?) {
         if (entry == null) return
-        entry.factory.dropAll()
+        // Drop first, unlink after: the definition stays registered while its onClose runs.
+        dropAll(entry.factory)
         index.remove(entry)
+    }
+
+    // A single being created holds its lock, and its drop waits for the creation to finish: say so, with the definition.
+    private fun dropAll(factory: InstanceFactory<*>) {
+        if (factory is SingleInstanceFactory<*> && factory.isBeingCreated) {
+            _koin.logger.log(Level.WARNING) { "(-) waiting for '${factory.beanDefinition}' to finish its creation before dropping it" }
+        }
+        factory.dropAll()
     }
 
     fun size(): Int {
