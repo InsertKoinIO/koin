@@ -22,9 +22,8 @@ import org.koin.core.logger.Logger
 import org.koin.core.module.KoinApplicationDslMarker
 import org.koin.core.module.Module
 import org.koin.core.option.KoinOption
-import org.koin.core.time.inMs
 import org.koin.mp.KoinPlatformTools
-import kotlin.time.measureTime
+import org.koin.mp.measureMillis
 
 /**
  * Koin Application
@@ -61,9 +60,9 @@ open class KoinApplication protected constructor() {
      */
     fun modules(modules: List<Module>): KoinApplication {
         if (koin.logger.isAt(Level.INFO)) {
-            val duration = measureTime { loadModules(modules) }
+            val durationMs = measureMillis { loadModules(modules) }
             val count = koin.instanceRegistry.size()
-            koin.logger.display(Level.INFO, "Started $count definitions in ${duration.inMs} ms")
+            koin.logger.display(Level.INFO, "Started $count definitions in $durationMs ms")
         } else {
             loadModules(modules)
         }
