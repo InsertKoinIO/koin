@@ -2,8 +2,11 @@ package org.koin.core
 
 import org.koin.Simple
 import org.koin.core.annotation.KoinInternalApi
+import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.buildFactory
+import org.koin.plugin.module.dsl.buildScoped
 import org.koin.plugin.module.dsl.buildSingle
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,6 +30,74 @@ class ModuleCreatedAtStartTest {
             modules(
                 module(createdAtStart = true) {
                     buildSingle(Simple.ComponentA::class, definition = {
+                        created++
+                        Simple.ComponentA()
+                    })
+                },
+            )
+            createEagerInstances()
+        }
+
+        assertEquals(1, created)
+    }
+
+    @OptIn(KoinInternalApi::class)
+    @Test
+    fun moduleLevelCreatedAtStartDoesNotEagerlyCreateFactoriesNorScoped() {
+        var factories = 0
+        var scoped = 0
+
+        koinApplication {
+            modules(
+                module(createdAtStart = true) {
+                    buildFactory(Simple.ComponentA::class, definition = {
+                        factories++
+                        Simple.ComponentA()
+                    })
+                    scope(named("scope")) {
+                        buildScoped(Simple.ComponentB::class, definition = {
+                            scoped++
+                            Simple.ComponentB(Simple.ComponentA())
+                        })
+                    }
+                },
+            )
+            createEagerInstances()
+        }
+
+        assertEquals(0, factories)
+        assertEquals(0, scoped)
+    }
+
+    @OptIn(KoinInternalApi::class)
+    @Test
+    fun singleInNonEagerModuleIsNotCreatedAtStart() {
+        var created = 0
+
+        koinApplication {
+            modules(
+                module {
+                    buildSingle(Simple.ComponentA::class, definition = {
+                        created++
+                        Simple.ComponentA()
+                    })
+                },
+            )
+            createEagerInstances()
+        }
+
+        assertEquals(0, created)
+    }
+
+    @OptIn(KoinInternalApi::class)
+    @Test
+    fun definitionLevelCreatedAtStartStillWorksInNonEagerModule() {
+        var created = 0
+
+        koinApplication {
+            modules(
+                module {
+                    buildSingle(Simple.ComponentA::class, createdAtStart = true, definition = {
                         created++
                         Simple.ComponentA()
                     })
