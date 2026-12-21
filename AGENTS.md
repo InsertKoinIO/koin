@@ -47,7 +47,7 @@ Detailed contributor notes (engine internals, known failing off-JVM tests, relea
 
 ## Using Koin
 
-Write Koin code the way the official Koin skills do. Current versions: **Koin 4.2.2**, **Koin Compiler Plugin 1.2.1**, **Kotlin 2.3.20** or later.
+Write Koin code the way the official Koin skills do. Current versions: **Koin 4.2.2**, **Koin Compiler Plugin 1.2.4**, **Kotlin 2.3.20 to 2.4.20** (Kotlin 2.5 needs Koin Compiler Plugin 1.3.0-Beta1).
 
 - **Two styles, one container** — Koin DSL or Koin Annotations. Choose one explicitly and keep to it; don't mix unless asked.
   - **Koin DSL** keeps DI out of the code (no annotations on classes). Three forms:
