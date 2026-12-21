@@ -116,8 +116,11 @@ fun <T : Any> createDefinition(
     }
     module.indexPrimaryType(factory)
 
-    // Handle createdAtStart for singletons
-    if (createdAtStart && factoryKind == Kind.Singleton && factory is SingleInstanceFactory<*>) {
+    // Handle createdAtStart for singletons. The flag can come either from the definition
+    // itself (@Single(createdAtStart = true)) or from the enclosing module
+    // (@Module(createdAtStart = true) -> module(createdAtStart = true)), mirroring the
+    // reified Module.single() DSL which checks `createdAtStart || this._createdAtStart`.
+    if ((createdAtStart || module._createdAtStart) && factoryKind == Kind.Singleton && factory is SingleInstanceFactory<*>) {
         module.eagerInstances.add(factory)
     }
 

@@ -34,9 +34,7 @@ Here are the currently available Koin versions:
 - **Latest** Version : [![Maven Central](https://img.shields.io/maven-central/v/io.insert-koin/koin-core)](https://mvnrepository.com/artifact/io.insert-koin/koin-core)
 
 
-## Developer Tools & Observability 🛠️
-
-### Koin Skills — for AI Coding Agents
+## Koin Skills — for AI Coding Agents 🤖
 
 Official [Koin skills](https://github.com/InsertKoinIO/koin-skills) teach your coding agent to set up Koin, write Koin code, migrate from Hilt, Dagger, Toothpick, Kodein, Metro or older Koin, and diagnose Koin apps, following the Koin Compiler Plugin rules.
 
@@ -50,6 +48,9 @@ npx skills add InsertKoinIO/koin-skills
 ```
 
 Both commands install from the [koin-skills repository](https://github.com/InsertKoinIO/koin-skills) on GitHub (`npx skills` needs Node.js 22+). See [AI Agents and Koin Skills](https://insert-koin.io/docs/tooling/ai-agents).
+
+
+## Developer Tools & Observability 🛠️
 
 ### Kotzilla Platform — KMP Crash Reporting & Observability
 
