@@ -40,12 +40,14 @@ kotlin {
     iosSimulatorArm64()
     macosX64()
     macosArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
+    tvosX64()
 
     sourceSets {
         commonMain.dependencies {
             api(project(":core:koin-core"))
             api(libs.jb.composeRuntime)
-            api(libs.jb.composeFoundation)
         }
         androidMain.dependencies {
             api(libs.android.activity.compose)
