@@ -23,7 +23,7 @@ dagger = "2.56"
 # Lifecycle
 androidx-lifecycle = "2.10.0" # Keep in sync with "jb-lifecycle"
 jb-lifecycle = "2.9.6"
-androidx-lifecycle-kmp = "2.9.4" # What "jb-lifecycle" redirects to: bump both together
+androidx-lifecycle-kmp = "2.9.4" # What "jb-lifecycle" redirects to: bump both together (koin-core-viewmodel publishes jb-lifecycle as a constraint on top of it)
 
 # Navigation
 androidx-navigation = "2.9.7" # Keep in sync with "jb-navigation"
@@ -93,6 +93,9 @@ ktor-slf4j = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 jb-composeRuntime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "jb-compose" }
 jb-composeFoundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "jb-compose" }
 jb-composeViewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "jb-lifecycle" }
+# Only used as constraints by koin-core-viewmodel: they align consumers on older JetBrains lifecycle forks
+jb-lifecycleViewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel", version.ref = "jb-lifecycle" }
+jb-lifecycleViewmodelSavedState = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "jb-lifecycle" }
 jb-composeNavigation = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "jb-navigation" }
 #jb-navigation = { module = "org.jetbrains.androidx.navigation:navigation-common", version.ref = "jb-navigation" }
 # Benchmark
