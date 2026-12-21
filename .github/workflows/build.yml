@@ -17,6 +17,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check that tests do not write to stderr
+        run: cd projects && ./check-test-stderr.sh
+
       - name: Set up environment for Android build
         uses: ./.github/actions/prepare-env
 
