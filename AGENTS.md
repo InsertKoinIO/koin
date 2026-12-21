@@ -40,7 +40,7 @@ JDK 17. Run every command from `projects/`. Version: `koinVersion` in `projects/
 - **Resolution behavior is API** — any change in `core/resolution/` states the old vs new resolution order / matching in the PR description.
 - **Every bug fix ships a regression test** that fails before the fix, in `commonTest` when the code is common.
 - **KMP discipline** — a `commonMain` change is verified beyond the JVM (`allTests`, or at least one native target and `wasmJs`). `./gradlew test` silently skips native, JS and Wasm tests.
-- In `commonTest`: prefer snake_case test names (style), and `runTest { }` in block-body form. `macosArm64Test` can report FAILED from a Gradle reporting bug while every test passes: check the XML results (see `projects/CLAUDE.md`).
+- In `commonTest`: prefer snake_case test names (style), and `runTest { }` in block-body form. No `printStackTrace()` or other stderr output in tests: it corrupts Gradle's native test results and fails `macosArm64Test` while every test passes (see `projects/CLAUDE.md`).
 - Commit style: `Fix #NNNN - description` for a GitHub issue, a plain description otherwise. User-visible changes update `docs/` in the same PR.
 - Fill the PR template (`.github/pull_request_template.md`): API impact, behavior delta, tests, off-JVM verification.
 

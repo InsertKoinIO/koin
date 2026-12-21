@@ -46,7 +46,6 @@ class DeclareInstanceTest {
             koin.declare(a, allowOverride = false)
             fail()
         } catch (e: DefinitionOverrideException) {
-            e.printStackTrace()
         }
     }
 
@@ -84,7 +83,6 @@ class DeclareInstanceTest {
             koin.declare(a, allowOverride = false)
             fail()
         } catch (e: DefinitionOverrideException) {
-            e.printStackTrace()
         }
     }
 
@@ -240,7 +238,6 @@ class DeclareInstanceTest {
             koin.get<Simple.ComponentA>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 

@@ -20,7 +20,6 @@ class ErrorCheckTest {
             app.koin.get<Simple.ComponentA>()
             fail("should not get instance")
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -37,7 +36,6 @@ class ErrorCheckTest {
             app.koin.get<Simple.ComponentB>()
             fail("should not get instance")
         } catch (e: InstanceCreationException) {
-            e.printStackTrace()
         }
     }
 
@@ -55,7 +53,6 @@ class ErrorCheckTest {
             app.koin.get<Errors.Boom>()
             fail("should got InstanceCreationException")
         } catch (e: InstanceCreationException) {
-            e.printStackTrace()
         }
     }
 

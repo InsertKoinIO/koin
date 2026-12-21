@@ -45,7 +45,6 @@ class ScopeAPITest {
             koin.getScope(scopeId)
             fail()
         } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
@@ -62,7 +61,6 @@ class ScopeAPITest {
         try {
             koin.createScope("myScope", named("a_scope"))
         } catch (e: NoScopeDefFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -78,7 +76,6 @@ class ScopeAPITest {
             koin.createScope("myScope1", scopeKey)
             fail()
         } catch (e: ScopeAlreadyCreatedException) {
-            e.printStackTrace()
         }
     }
 
@@ -90,7 +87,6 @@ class ScopeAPITest {
             koin.getScope("myScope1")
             fail()
         } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
@@ -102,7 +98,6 @@ class ScopeAPITest {
             scope.get<Simple.ComponentA>()
             fail()
         } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 

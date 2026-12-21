@@ -308,7 +308,6 @@ class ObjectScopeTest {
             koin.scopeRegistry.rootScope.linkTo(a.scope)
             fail()
         } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 }

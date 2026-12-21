@@ -77,7 +77,6 @@ class ModuleDeclarationRulesTest : KoinCoreTest() {
                 )
             }
         } catch (e: DefinitionOverrideException) {
-            e.printStackTrace()
         }
     }
 }

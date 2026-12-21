@@ -237,7 +237,6 @@ class ClosedScopeAPI {
             scope2.get<Simple.ComponentB>()
             fail()
         } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 

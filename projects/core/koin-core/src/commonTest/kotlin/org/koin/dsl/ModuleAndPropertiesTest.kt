@@ -44,7 +44,6 @@ class ModuleAndPropertiesTest : KoinCoreTest() {
             koin.get<Simple.MyStringFactory>()
             fail()
         } catch (e: InstanceCreationException) {
-            e.printStackTrace()
         }
     }
 }
