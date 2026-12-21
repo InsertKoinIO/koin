@@ -63,7 +63,6 @@ class KoinAppCreationTest : KoinCoreTest() {
             startKoin { }
             fail("should throw  KoinAppAlreadyStartedException")
         } catch (e: KoinApplicationAlreadyStartedException) {
-            e.printStackTrace()
         }
     }
 

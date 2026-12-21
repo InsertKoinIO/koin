@@ -46,7 +46,6 @@ class OpenCloseScopeInstanceTest {
             scope.get<Simple.ComponentA>()
             fail()
         } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
@@ -91,7 +90,6 @@ class OpenCloseScopeInstanceTest {
             scope.get<Simple.ComponentA>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 }

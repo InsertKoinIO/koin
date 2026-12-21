@@ -42,7 +42,6 @@ class DynamicModulesTest : KoinCoreTest() {
             app.koin.get<Simple.ComponentA>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -70,14 +69,12 @@ class DynamicModulesTest : KoinCoreTest() {
             app.koin.get<Simple.Component1>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
 
         try {
             app.koin.get<Simple.ComponentInterface1>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -108,7 +105,6 @@ class DynamicModulesTest : KoinCoreTest() {
             app.koin.get<Simple.ComponentB>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -139,7 +135,6 @@ class DynamicModulesTest : KoinCoreTest() {
             app.koin.get<Simple.ComponentB>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -167,7 +162,6 @@ class DynamicModulesTest : KoinCoreTest() {
             app.koin.get<Simple.MySingle>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -310,7 +304,6 @@ class DynamicModulesTest : KoinCoreTest() {
             scope.get<Simple.ComponentA>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 

@@ -5,7 +5,6 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.koin.core.annotation.KoinInternalApi
-import org.koin.core.component.getScopeId
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -84,7 +83,7 @@ class ConcurrencyTest {
                     launch {
                         KoinPlatform.getKoin().apply {
                             val counter = Counter()
-                            val scope = createScope<Counter>(counter.getScopeId())
+                            val scope = createScope<Counter>(counter.id)
                             scope.get<CounterService>().increment()
                             result[scope.id] = scope.get<CounterService>().getCounter()
                             scope.close()
@@ -129,7 +128,7 @@ class ConcurrencyTest {
                     launch(kotlinx.coroutines.Dispatchers.Default) {
                         val koin = KoinPlatform.getKoin()
                         val counter = Counter()
-                        val scope = koin.createScope<Counter>(counter.getScopeId())
+                        val scope = koin.createScope<Counter>(counter.id)
                         scope.get<CounterService>()
 
                         // Close on this thread

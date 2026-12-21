@@ -79,7 +79,6 @@ class ScopeTest {
             scope.get<Simple.ComponentA>()
             fail()
         } catch (e: ClosedScopeException) {
-            e.printStackTrace()
         }
     }
 

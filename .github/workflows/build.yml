@@ -17,6 +17,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check that tests do not write to stderr
+        run: cd projects && ./check-test-stderr.sh
+
       - name: Set up environment for Android build
         uses: ./.github/actions/prepare-env
 
@@ -52,4 +55,14 @@ jobs:
         uses: ./.github/actions/prepare-env
 
       - name: Test
-        run: cd projects && ./gradlew :core:koin-core:macosX64Test --no-daemon --stacktrace
+        run: cd projects && ./gradlew :core:koin-core:macosArm64Test --no-daemon --stacktrace
+
+      # Gradle reports a skipped task as a success, so a green job does not prove that tests ran.
+      - name: Check that the native tests ran
+        run: |
+          results=projects/core/koin-core/build/test-results/macosArm64Test
+          if ! ls "$results"/*.xml > /dev/null 2>&1; then
+            echo "::error::macosArm64Test wrote no test result: the task was skipped or did not run (is macos-latest still an arm64 runner?)"
+            exit 1
+          fi
+          echo "Native test results: $(ls "$results"/*.xml | wc -l | tr -d ' ') files"

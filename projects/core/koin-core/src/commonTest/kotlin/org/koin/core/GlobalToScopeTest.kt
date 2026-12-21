@@ -29,7 +29,6 @@ class GlobalToScopeTest {
             koin.get<Simple.ComponentA>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
@@ -52,7 +51,6 @@ class GlobalToScopeTest {
             koin.get<Simple.ComponentA>()
             fail()
         } catch (e: NoDefinitionFoundException) {
-            e.printStackTrace()
         }
     }
 
