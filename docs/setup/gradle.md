@@ -71,6 +71,31 @@ koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 ```
 
+### Published Version Catalog
+
+You can also centralize Koin dependency declarations by using a published version catalog
+
+In `settings.gradle.kts`:
+
+```kotlin
+dependencyResolutionManagement {
+    versionCatalogs {
+        create("koinLibs") {
+            from("io.insert-koin:koin-version-catalog:4.3.0")
+        }
+    }
+}
+```
+
+In your module's `build.gradle.kts`:
+
+```kotlin
+dependencies {
+    implementation(koinLibs.android)
+    testImplementation(koinLibs.test.junit4)
+}
+```
+
 Keep a single `koin` version for all Koin libraries: mixing versions is not supported.
 
 ## Kotlin/JVM {#kotlin}
