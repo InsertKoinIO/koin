@@ -81,7 +81,7 @@ In `settings.gradle.kts`:
 dependencyResolutionManagement {
     versionCatalogs {
         create("koinLibs") {
-            from("io.insert-koin:koin-version-catalog:4.2.2")
+            from("io.insert-koin:koin-version-catalog:4.3.0")
         }
     }
 }
