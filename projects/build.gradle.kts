@@ -2,6 +2,9 @@ plugins {
     //trick: for the same plugin versions in all sub-modules
     alias(libs.plugins.kotlinMultiplatform).apply(false)
     alias(libs.plugins.androidLibrary).apply(false)
+    alias(libs.plugins.androidApplication).apply(false)
+    alias(libs.plugins.androidTest).apply(false)
+    alias(libs.plugins.androidxBaselineprofile).apply(false)
     alias(libs.plugins.kotlinAndroid).apply(false)
     alias(libs.plugins.dokka).apply(false)
     alias(libs.plugins.compose.compiler) apply false
@@ -39,6 +42,10 @@ nmcpAggregation {
 
 }
 
+apiValidation {
+    ignoredProjects += setOf("baselineprofile", "baselineprofile-app")
+}
+
 allprojects {
 
     val koinVersion: String by project
@@ -46,10 +53,12 @@ allprojects {
     group = "io.insert-koin"
     version = koinVersion
 
-    apply(plugin = "org.jetbrains.dokka")
-    val javadocJar: TaskProvider<Jar> by tasks.registering(Jar::class) {
-        dependsOn("dokkaGeneratePublicationHtml")
-        archiveClassifier.set("javadoc")
-        from(layout.buildDirectory.dir("dokka/html"))
+    if (name != "baselineprofile" && name != "baselineprofile-app") {
+        apply(plugin = "org.jetbrains.dokka")
+        val javadocJar: TaskProvider<Jar> by tasks.registering(Jar::class) {
+            dependsOn("dokkaGeneratePublicationHtml")
+            archiveClassifier.set("javadoc")
+            from(layout.buildDirectory.dir("dokka/html"))
+        }
     }
 }

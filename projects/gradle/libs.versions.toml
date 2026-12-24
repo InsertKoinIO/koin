@@ -46,6 +46,9 @@ slf4j = "2.0.17"
 uuidVersion = "0.8.4"
 
 benchmark = "0.4.16"
+androidx-benchmark = "1.5.0"
+androidx-test-ext-junit = "1.3.0"
+androidx-test-uiautomator = "2.4.1"
 
 [libraries]
 # Core
@@ -95,6 +98,9 @@ jb-composeNavigation = { module = "org.jetbrains.androidx.navigation:navigation-
 #jb-navigation = { module = "org.jetbrains.androidx.navigation:navigation-common", version.ref = "jb-navigation" }
 # Benchmark
 benchmark-runtime = {module = "org.jetbrains.kotlinx:kotlinx-benchmark-runtime", version.ref = "benchmark"}
+androidx-benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "androidx-benchmark" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-ext-junit" }
+androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "androidx-test-uiautomator" }
 
 dagger-core = { module = "com.google.dagger:hilt-core", version.ref = "dagger" }
 
@@ -102,6 +108,9 @@ dagger-core = { module = "com.google.dagger:hilt-core", version.ref = "dagger" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 androidLibrary = { id = "com.android.library", version.ref = "agp" }
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidTest = { id = "com.android.test", version.ref = "agp" }
+androidxBaselineprofile = { id = "androidx.baselineprofile", version.ref = "androidx-benchmark" }
 jetbrainsCompose = { id = "org.jetbrains.compose", version.ref = "jb-compose" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 # Tools
