@@ -1,0 +1,6 @@
+Lorg/koin/androix/startup/KoinInitializer;
+SPLorg/koin/androix/startup/KoinInitializer;-><init>()V
+SPLorg/koin/androix/startup/KoinInitializer;->create(Landroid/content/Context;)Ljava/lang/Object;
+SPLorg/koin/androix/startup/KoinInitializer;->create(Landroid/content/Context;)Lorg/koin/core/Koin;
+SPLorg/koin/androix/startup/KoinInitializer;->dependencies()Ljava/util/List;
+Lorg/koin/androix/startup/KoinStartup;
