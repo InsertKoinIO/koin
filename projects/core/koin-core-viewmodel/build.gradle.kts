@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidxBaselineprofile)
 }
 
 val koinVersion: String by project
@@ -77,6 +78,16 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    baselineProfile(project(":baselineprofile"))
+}
+
+baselineProfile {
+    filter {
+        include("org.koin.viewmodel.**")
     }
 }
 

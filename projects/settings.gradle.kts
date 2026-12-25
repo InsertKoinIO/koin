@@ -66,4 +66,8 @@ include(
     ":plugins:koin-gradle-plugin",
     // BOM
     ":bom:koin-bom",
+
+    // Baseline profiles (internal, not published)
+    ":baselineprofile-app",
+    ":baselineprofile",
 )

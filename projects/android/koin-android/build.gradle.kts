@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.kotlinAndroid)
+    alias(libs.plugins.androidxBaselineprofile)
 }
 
 val androidCompileSDK : String by project
@@ -47,6 +48,7 @@ dependencies {
     api(libs.android.activity)
     api(libs.android.fragment)
     api(libs.androidx.viewmodel)
+    baselineProfile(project(":baselineprofile"))
 
     // tests
     testImplementation(project(":core:koin-test"))
@@ -62,6 +64,19 @@ dependencies {
 val sourcesJar: TaskProvider<Jar> by tasks.registering(Jar::class) {
     archiveClassifier.set("sources")
     from(android.sourceSets.map { it.java.srcDirs })
+}
+
+baselineProfile {
+    // koin-core is a pure JVM JAR and cannot bundle baseline-prof.txt directly,
+    // so koin-android ships core + Android rules together for Android consumers.
+    filter {
+        include("org.koin.android.**")
+        include("org.koin.androidx.**")
+        include("org.koin.core.**")
+        include("org.koin.dsl.**")
+        include("org.koin.ext.**")
+        include("org.koin.mp.**")
+    }
 }
 
 apply(from = file("../../gradle/publish-android.gradle.kts"))

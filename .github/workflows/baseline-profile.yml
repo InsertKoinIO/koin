@@ -1,0 +1,55 @@
+name: Update Baseline Profiles
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 1 * *' # monthly
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: baseline-profiles
+  cancel-in-progress: true
+
+jobs:
+  generate-baseline-profiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up environment for Android build
+        uses: ./.github/actions/prepare-env
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Generate Baseline Profiles
+        run: |
+          cd projects
+          ./gradlew \
+            :android:koin-android:generateBaselineProfile \
+            :android:koin-androidx-startup:generateBaselineProfile \
+            :core:koin-core-viewmodel:generateBaselineProfile \
+            :compose:koin-compose:generateBaselineProfile \
+            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
+            --no-daemon
+
+      - name: Open Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: Update Android baseline profiles
+          title: Update Android baseline profiles
+          body: Regenerated `baseline-prof.txt` files for Android and Compose modules via Gradle Managed Device.
+          branch: chore/update-baseline-profiles
+          delete-branch: true
