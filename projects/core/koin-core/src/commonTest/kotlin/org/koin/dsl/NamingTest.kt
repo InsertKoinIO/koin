@@ -33,7 +33,7 @@ class NamingTest : KoinCoreTest(){
 
     @Test
     fun `enum naming`() {
-        assertEquals("${MyNames::class.getFullName().lowercase()}.my_string", named(MyNames.MY_STRING).value)
+        assertEquals("${MyNames::class.getFullName()}#MY_STRING", named(MyNames.MY_STRING).value)
     }
 
     @Test

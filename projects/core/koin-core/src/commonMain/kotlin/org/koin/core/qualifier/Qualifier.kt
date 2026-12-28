@@ -53,8 +53,11 @@ inline fun <reified T> qualifier() = TypeQualifier(T::class)
  */
 inline fun <reified T> _q() = TypeQualifier(T::class)
 
+/**
+ * Qualifier of an enum entry: the enum's full class name and the entry name, like `com.app.Mode#FULL`
+ */
 val <E : Enum<E>> Enum<E>.qualifier
     get() : Qualifier {
-        val typeName = this::class.getFullName()
-        return StringQualifier("$typeName.$name".lowercase())
+        // '#' and not '.': "com.app.Mode.FULL" is the string the Compiler Plugin writes for @Dispatcher(Mode.FULL)
+        return StringQualifier("${this::class.getFullName()}#$name")
     }

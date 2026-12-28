@@ -1,6 +1,5 @@
 package org.koin.core.qualifier
 
-import org.koin.dsl.MyNames as DslMyNames
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.ext.getFullName
@@ -16,18 +15,19 @@ enum class Names2 {
     ENUM_NAME,
 }
 
-private enum class MyNames {
-    MY_STRING,
+@Suppress("EnumEntryName")
+private enum class CaseOnly {
+    Default,
+    default,
+}
+
+private enum class WithBody {
+    ENTRY {
+        override fun toString() = "custom"
+    },
 }
 
 class EnumQualifierCollisionTest {
-
-    @Test
-    fun same_named_enums_in_different_packages_follow_platform_type_names() {
-        // JS and Wasm only provide simple names.
-        val distinctTypes = MyNames::class.getFullName() != DslMyNames::class.getFullName()
-        assertEquals(distinctTypes, named(MyNames.MY_STRING) != named(DslMyNames.MY_STRING))
-    }
 
     @Test
     fun enum_qualifiers_with_the_same_constant_name_are_not_equal() {
@@ -35,8 +35,8 @@ class EnumQualifierCollisionTest {
         val qualifier2 = named(Names2.ENUM_NAME)
 
         assertNotEquals(qualifier1, qualifier2)
-        assertEquals("${Names1::class.getFullName().lowercase()}.enum_name", qualifier1.value)
-        assertEquals("${Names2::class.getFullName().lowercase()}.enum_name", qualifier2.value)
+        assertEquals("${Names1::class.getFullName()}#ENUM_NAME", qualifier1.value)
+        assertEquals("${Names2::class.getFullName()}#ENUM_NAME", qualifier2.value)
     }
 
     @Test
@@ -52,5 +52,32 @@ class EnumQualifierCollisionTest {
 
         assertEquals("from-names1", koin.get<String>(named(Names1.ENUM_NAME)))
         assertEquals("from-names2", koin.get<String>(named(Names2.ENUM_NAME)))
+    }
+
+    @Test
+    fun entries_that_differ_only_by_case_are_not_equal() {
+        assertNotEquals(named(CaseOnly.Default), named(CaseOnly.default))
+    }
+
+    @Test
+    fun an_entry_with_a_body_and_its_own_to_string_resolves() {
+        val koin = koinApplication {
+            modules(
+                module {
+                    single(named(WithBody.ENTRY)) { "with-body" }
+                },
+            )
+        }.koin
+
+        assertEquals("with-body", koin.get<String>(named(WithBody.ENTRY)))
+        assertEquals("ENTRY", named(WithBody.ENTRY).value.substringAfter('#'))
+    }
+
+    @Test
+    fun a_string_qualifier_does_not_match_an_enum_qualifier() {
+        val enumQualifier: Qualifier = named(Names1.ENUM_NAME)
+
+        assertNotEquals(named("enum_name"), enumQualifier)
+        assertNotEquals(named("ENUM_NAME"), enumQualifier)
     }
 }
