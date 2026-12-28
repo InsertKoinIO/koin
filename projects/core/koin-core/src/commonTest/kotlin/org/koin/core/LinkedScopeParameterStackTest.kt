@@ -18,6 +18,7 @@ import kotlin.test.assertFailsWith
 class LinkedScopeParameterStackTest {
 
     private class Label(val value: String)
+    private class Outer(val label: Label)
     private class Component(val injected: Label, val lookedUp: Label)
     private class FailingComponent(val label: Label) {
         init {
@@ -89,6 +90,31 @@ class LinkedScopeParameterStackTest {
 
         assertEquals("parameter", component.injected.value)
         assertEquals("parameter", component.lookedUp.value)
+        assertEquals("definition", koin.get<Label>().value)
+    }
+
+    @Test
+    fun outer_definition_reads_its_own_parameter_after_catching_a_nested_failure() {
+        val koin = koinApplication {
+            modules(
+                module {
+                    single { Label("definition") }
+                    single { (label: Label) -> FailingComponent(label) }
+                    single<Outer> {
+                        assertFailsWith<InstanceCreationException> {
+                            getScope("child").get<FailingComponent> { parametersOf(Label("inner")) }
+                        }
+                        Outer(get())
+                    }
+                    scope(childScope) {}
+                },
+            )
+        }.koin
+        koin.createScope("child", childScope)
+
+        val outer = koin.get<Outer> { parametersOf(Label("outer")) }
+
+        assertEquals("outer", outer.label.value)
         assertEquals("definition", koin.get<Label>().value)
     }
 }
