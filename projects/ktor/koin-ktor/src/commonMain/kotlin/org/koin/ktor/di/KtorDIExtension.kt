@@ -36,7 +36,10 @@ internal class KtorDIExtension(private val application : Application) : Resoluti
     override val name: String = "ktor-di"
 
     override fun resolve(scope: Scope, instanceContext: ResolutionContext): Any? {
-        val key = DependencyKey(TypeInfo(instanceContext.clazz), qualifier = instanceContext.qualifier?.value)
+        // Ktor is already asking Koin: asking Ktor back would loop
+        if (instanceContext.parameters is KtorDILookup) return null
+
+        val key = DependencyKey(TypeInfo(instanceContext.clazz), name = instanceContext.qualifier?.value)
         val logger = scope.logger
 
         logger.debug("Resolving KtorDI with '$key'")
