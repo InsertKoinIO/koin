@@ -176,7 +176,13 @@ val dataModule = module {
 val localDb: Database = get(named(DbType.LOCAL))
 ```
 
-`named(DbType.LOCAL)` is a string qualifier made from the lowercase entry name. It is the same qualifier as `named("local")`.
+`named(DbType.LOCAL)` is a string qualifier made of the enum's full class name and the entry name, like `com.myapp.DbType#LOCAL`. Two enums with the same entry name give two different qualifiers.
+
+Use the enum entry on both sides, and don't write the string by hand: it depends on the platform, and R8 can rename the class. On JS and Wasm, only the simple class name is available, so two enums with the same name and the same entry still share a qualifier.
+
+:::warning
+Before Koin 4.3, the qualifier was the lowercase entry name, so `named(DbType.LOCAL)` matched `named("local")`. It no longer does.
+:::
 
 ## Custom qualifier annotations
 
@@ -237,7 +243,7 @@ class DispatchersModule {
 The parameter value becomes the qualifier:
 
 - String parameter: `@ApiName("users")` is the string qualifier `"users"`, the same as `@Named("users")`.
-- Enum parameter: `@Dispatcher(AppDispatchers.IO)` is the string qualifier made of the enum's full class name and the entry, `named("com.myapp.AppDispatchers.IO")`. It is not the same as `named(AppDispatchers.IO)`, which uses the lowercase entry name.
+- Enum parameter: `@Dispatcher(AppDispatchers.IO)` is the string qualifier made of the enum's full class name and the entry, `named("com.myapp.AppDispatchers.IO")`. It is not the same as `named(AppDispatchers.IO)`, which is a different string.
 
 The Compiler Plugin checks custom qualifiers at build time: a provider and an injection point with different qualifiers is a build error. Custom qualifier annotations also work with the Compiler Plugin DSL, on constructor parameters and on the class passed to `single<T>()`.
 
