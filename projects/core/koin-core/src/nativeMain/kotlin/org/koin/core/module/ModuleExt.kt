@@ -65,7 +65,7 @@ fun <T : Any> Module.single(
     val def = createDefinition(Kind.Singleton, kClass, qualifier, definition, scopeQualifier = scopeQualifier)
     val factory = SingleInstanceFactory(def)
     indexPrimaryType(factory)
-    if (createdAtStart) {
+    if (createdAtStart || this._createdAtStart) {
         prepareForCreationAtStart(factory)
     }
     return KoinDefinition(this, factory)
