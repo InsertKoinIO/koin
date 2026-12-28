@@ -9,6 +9,7 @@ import java.lang.management.ManagementFactory
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -29,11 +30,14 @@ class ScopeCloseDuringResolutionTest {
 
     private class Component
     private class Holder
+    private class Label(val value: String)
 
     private val parentScope = named("parent")
     private val childScope = named("child")
+    private val otherScope = named("other")
     private val threads = ManagementFactory.getThreadMXBean()
     private val closer = AtomicReference<Thread>()
+    private val closeFailure = AtomicReference<Throwable>()
 
     @Test
     fun a_successful_creation_does_not_deadlock_with_the_close_of_the_linked_scope() = assertNoDeadlock(
@@ -52,6 +56,41 @@ class ScopeCloseDuringResolutionTest {
             get<Component> { parametersOf("parameter") }
         },
     )
+
+    @Test
+    fun closing_a_linked_scope_from_another_thread_keeps_the_running_parameters() {
+        var seen: String? = null
+        var returnedDuringResolution = false
+        val koin = koinApplication {
+            modules(
+                module {
+                    single { Label("definition") }
+                    scope(parentScope) {
+                        factory<Component> {
+                            val closing = startClosing(this)
+                            closing.join(TIMEOUT_MILLIS)
+                            returnedDuringResolution = !closing.isAlive
+                            // "other" has no parameter of its own: it reads the running ones through the link
+                            seen = getScope("other").get<Label>().value
+                            Component()
+                        }
+                    }
+                    scope(childScope) {}
+                    scope(otherScope) {}
+                },
+            )
+        }.koin
+        val parent = koin.createScope("parent", parentScope)
+        koin.createScope("other", otherScope).linkTo(parent)
+        val child = koin.createScope("child", childScope)
+        child.linkTo(parent)
+
+        child.get<Component> { parametersOf(Label("parameter")) }
+
+        assertTrue(returnedDuringResolution, "close() did not return during the resolution")
+        assertClosed(parent)
+        assertEquals("parameter", seen)
+    }
 
     /**
      * Creates a scoped instance of a child scope on another thread. [inChildCreation] runs while that
@@ -83,17 +122,30 @@ class ScopeCloseDuringResolutionTest {
 
         runUnlessDeadlocked { child.get<Holder>() }
 
+        assertClosed(parent)
+    }
+
+    private fun startClosing(scope: Scope): Thread =
+        thread(isDaemon = true, name = "closer") {
+            try {
+                scope.close()
+            } catch (e: Throwable) {
+                closeFailure.set(e)
+            }
+        }.also { closer.set(it) }
+
+    private fun assertClosed(scope: Scope) {
         val closing = assertNotNull(closer.get(), "close() was never started")
         closing.join(TIMEOUT_MILLIS)
         assertFalse(closing.isAlive, "close() did not return")
-        assertTrue(parent.closed)
+        closeFailure.get()?.let { throw AssertionError("close() failed", it) }
+        assertTrue(scope.closed)
     }
 
     /** Starts close() on another thread and returns once it waits for a lock held by the caller. */
     private fun closeAndWaitUntilItNeedsOurLock(scope: Scope) {
         val caller = Thread.currentThread().id
-        val closing = thread(isDaemon = true, name = "closer") { scope.close() }
-        closer.set(closing)
+        val closing = startClosing(scope)
         val deadline = deadline()
         while (threads.getThreadInfo(closing.id)?.lockOwnerId != caller) {
             if (System.nanoTime() > deadline) fail("close() never waited for the creating thread")

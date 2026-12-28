@@ -447,8 +447,8 @@ class Scope(
 
         sourceValue = null
 
+        // Clears this thread's parameters only: other threads may still be resolving with theirs.
         _parameterStack?.get()?.clear()
-        _parameterStack = null
 
         _koin.scopeRegistry.deleteScope(this)
     }
