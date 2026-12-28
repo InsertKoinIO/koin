@@ -230,7 +230,7 @@ if (premiumEnabled) {
 unloadKoinModules(premiumModule)
 ```
 
-Both functions take one module or a `List<Module>`. `unloadKoinModules` removes the definitions of the module and drops their instances, so a later `get()` for these types fails.
+Both functions take one module or a `List<Module>`. `unloadKoinModules` removes the definitions of the module and drops their instances, so a later `get()` for these types fails. A `single` still being created is closed as soon as it is ready: see [Release callback](/docs/reference/koin-core/definitions#release-callback).
 
 The Compiler Plugin can't verify a graph assembled at runtime: it can't know when, or if, the module is loaded. Types that other definitions need from a runtime-loaded module must be marked `@Provided`, and the plugin reports the module itself as not loaded at start. See [Compile-Time Safety](/docs/reference/koin-compiler/compile-safety). If you load modules later only to speed up startup, [Lazy Modules](/docs/reference/koin-core/lazy-modules) is usually a better fit.
 
@@ -242,7 +242,7 @@ import org.koin.core.context.stopKoin
 stopKoin()
 ```
 
-`stopKoin()` closes the global container: it releases every instance, calls the `onClose` callbacks of your definitions, and clears `GlobalContext`. You can then call `startKoin` again. For an isolated container, call `close()` on the `KoinApplication`:
+`stopKoin()` closes the global container: it releases every instance, calls the `onClose` callbacks of your definitions, and clears `GlobalContext`. It does not wait for a `single` that another thread is still creating: that one is [closed as soon as it is ready](/docs/reference/koin-core/definitions#release-callback). You can then call `startKoin` again. For an isolated container, call `close()` on the `KoinApplication`:
 
 ```kotlin
 koinApp.close()
