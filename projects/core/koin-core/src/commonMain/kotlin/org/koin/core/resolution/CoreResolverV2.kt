@@ -111,12 +111,12 @@ class CoreResolverV2(
                 } else null
 
                 // call with scope
-                val value = factory.get(newCtx) as T?
-
-                // unstack params - reuse stack reference, avoid second ThreadLocal access
-                paramStack?.let { newCtx.scope.clearParameterStack(it) }
-
-                return value
+                try {
+                    return factory.get(newCtx) as T?
+                } finally {
+                    // unstack params - reuse stack reference, avoid second ThreadLocal access
+                    paramStack?.let { newCtx.scope.clearParameterStack(it) }
+                }
             }
 
             // 2. Stacked params on this linked scope (issue #2387):
