@@ -1,7 +1,6 @@
 package org.koin.core
 
 import org.koin.Simple
-import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -21,12 +20,11 @@ class ModuleCreatedAtStartTest {
      * its singletons declared through the plugin DSL `buildSingle(...)`, exactly
      * like the reified `single(createdAtStart = ...)` DSL already does.
      */
-    @OptIn(KoinInternalApi::class)
     @Test
-    fun moduleLevelCreatedAtStartIsHonoredByPluginBuildSingle() {
+    fun module_level_created_at_start_is_honored_by_plugin_build_single() {
         var created = 0
 
-        koinApplication {
+        val app = koinApplication(createEagerInstances = false) {
             modules(
                 module(createdAtStart = true) {
                     buildSingle(Simple.ComponentA::class, definition = {
@@ -35,21 +33,30 @@ class ModuleCreatedAtStartTest {
                     })
                 },
             )
-            createEagerInstances()
         }
+        assertEquals(0, created)
 
+        app.createEagerInstances()
         assertEquals(1, created)
     }
 
-    @OptIn(KoinInternalApi::class)
+    /**
+     * The module flag only makes singletons eager: the singleton declared next to a factory and
+     * a scoped definition is the positive control, so this test fails if the flag is ignored.
+     */
     @Test
-    fun moduleLevelCreatedAtStartDoesNotEagerlyCreateFactoriesNorScoped() {
+    fun module_level_created_at_start_only_makes_singletons_eager() {
+        var singles = 0
         var factories = 0
         var scoped = 0
 
-        koinApplication {
+        val app = koinApplication(createEagerInstances = false) {
             modules(
                 module(createdAtStart = true) {
+                    buildSingle(Simple.ComponentC::class, definition = {
+                        singles++
+                        Simple.ComponentC(Simple.ComponentB(Simple.ComponentA()))
+                    })
                     buildFactory(Simple.ComponentA::class, definition = {
                         factories++
                         Simple.ComponentA()
@@ -62,19 +69,21 @@ class ModuleCreatedAtStartTest {
                     }
                 },
             )
-            createEagerInstances()
         }
+        assertEquals(0, singles)
 
+        app.createEagerInstances()
+
+        assertEquals(1, singles)
         assertEquals(0, factories)
         assertEquals(0, scoped)
     }
 
-    @OptIn(KoinInternalApi::class)
     @Test
-    fun singleInNonEagerModuleIsNotCreatedAtStart() {
+    fun single_in_non_eager_module_is_not_created_at_start() {
         var created = 0
 
-        koinApplication {
+        val app = koinApplication(createEagerInstances = false) {
             modules(
                 module {
                     buildSingle(Simple.ComponentA::class, definition = {
@@ -83,18 +92,20 @@ class ModuleCreatedAtStartTest {
                     })
                 },
             )
-            createEagerInstances()
         }
 
+        app.createEagerInstances()
         assertEquals(0, created)
+
+        app.koin.get<Simple.ComponentA>()
+        assertEquals(1, created)
     }
 
-    @OptIn(KoinInternalApi::class)
     @Test
-    fun definitionLevelCreatedAtStartStillWorksInNonEagerModule() {
+    fun definition_level_created_at_start_still_works_in_non_eager_module() {
         var created = 0
 
-        koinApplication {
+        val app = koinApplication(createEagerInstances = false) {
             modules(
                 module {
                     buildSingle(Simple.ComponentA::class, createdAtStart = true, definition = {
@@ -103,9 +114,42 @@ class ModuleCreatedAtStartTest {
                     })
                 },
             )
-            createEagerInstances()
         }
+        assertEquals(0, created)
 
+        app.createEagerInstances()
         assertEquals(1, created)
+    }
+
+    @Test
+    fun module_level_created_at_start_does_not_leak_to_another_module() {
+        var eager = 0
+        var lazy = 0
+
+        val app = koinApplication(createEagerInstances = false) {
+            modules(
+                module(createdAtStart = true) {
+                    buildSingle(Simple.ComponentA::class, definition = {
+                        eager++
+                        Simple.ComponentA()
+                    })
+                },
+                module {
+                    buildSingle(Simple.ComponentB::class, definition = {
+                        lazy++
+                        Simple.ComponentB(Simple.ComponentA())
+                    })
+                },
+            )
+        }
+        assertEquals(0, eager)
+        assertEquals(0, lazy)
+
+        app.createEagerInstances()
+        assertEquals(1, eager)
+        assertEquals(0, lazy)
+
+        app.koin.get<Simple.ComponentB>()
+        assertEquals(1, lazy)
     }
 }
