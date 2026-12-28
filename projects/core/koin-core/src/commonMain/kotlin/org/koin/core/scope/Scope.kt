@@ -34,6 +34,7 @@ import org.koin.core.resolution.InstanceResolver
 import org.koin.core.time.inMs
 import org.koin.ext.getFullName
 import org.koin.mp.KoinPlatformTools
+import org.koin.mp.withLockInline
 import org.koin.mp.Lockable
 import org.koin.mp.ThreadLocal
 import kotlin.concurrent.Volatile
@@ -51,7 +52,7 @@ class Scope(
     val scopeArchetype : TypeQualifier? = null,
     @PublishedApi
     internal val _koin: Koin,
-) : Lockable() {
+) : Lockable(), AutoCloseable {
 
     internal val linkedScopes = ArrayList<Scope>()
     @KoinInternalApi
@@ -73,7 +74,7 @@ class Scope(
 
     @KoinInternalApi
     internal val parameterStack: ThreadLocal<ArrayDeque<ParametersHolder>>
-        get() = _parameterStack ?: KoinPlatformTools.synchronized(this) {
+        get() = _parameterStack ?: withLockInline {
             _parameterStack ?: ThreadLocal<ArrayDeque<ParametersHolder>>().also { _parameterStack = it }
         }
 
@@ -193,13 +194,13 @@ class Scope(
         return try {
             get(clazz, qualifier, parameters)
         } catch (e: ClosedScopeException) {
-            _koin.logger.debug("* Scope closed - no instance found for ${clazz.getFullName()} on scope ${toString()}")
+            _koin.logger.log(Level.DEBUG) { "* Scope closed - no instance found for ${clazz.getFullName()} on scope ${toString()}" }
             null
         } catch (e: NoDefinitionFoundException) {
-            _koin.logger.debug("* No instance found for type '${clazz.getFullName()}' on scope '${toString()}'")
+            _koin.logger.log(Level.DEBUG) { "* No instance found for type '${clazz.getFullName()}' on scope '${toString()}'" }
             null
         } catch (e: MissingScopeValueException) {
-            _koin.logger.debug("* No Scoped value found for type '${clazz.getFullName()}' on scope '${toString()}'")
+            _koin.logger.log(Level.DEBUG) { "* No Scoped value found for type '${clazz.getFullName()}' on scope '${toString()}'" }
             null
         }
     }
@@ -210,10 +211,10 @@ class Scope(
         return try {
             getWithParameters(ctx.clazz, ctx.qualifier, ctx.parameters)
         } catch (e: ClosedScopeException) {
-            _koin.logger.debug("* Scope closed - no instance found for ${ctx.clazz.getFullName()} on scope ${toString()}")
+            _koin.logger.log(Level.DEBUG) { "* Scope closed - no instance found for ${ctx.clazz.getFullName()} on scope ${toString()}" }
             null
         } catch (e: NoDefinitionFoundException) {
-            _koin.logger.debug("* No instance found for type '${ctx.clazz.getFullName()}' on scope '${toString()}'")
+            _koin.logger.log(Level.DEBUG) { "* No instance found for type '${ctx.clazz.getFullName()}' on scope '${toString()}'" }
             null
         }
     }
@@ -406,7 +407,9 @@ class Scope(
     fun <T> getAll(clazz: KClass<*>): List<T> {
         val context = ResolutionContext(_koin.logger, this, clazz)
         context.scopeArchetype = this.scopeArchetype
-        return _koin.instanceRegistry.getAll<T>(clazz, context) + linkedScopes.flatMap { scope -> scope.getAll(clazz) }
+        val own = _koin.instanceRegistry.getAll<T>(clazz, context)
+        if (linkedScopes.isEmpty()) return own
+        return own + linkedScopes.flatMap { scope -> scope.getAll(clazz) }
     }
 
     /**
@@ -432,8 +435,8 @@ class Scope(
     /**
      * Close all instances from this scope
      */
-    fun close() = KoinPlatformTools.synchronized(this) {
-        _koin.logger.debug("|- (-) Scope - id:'$id'")
+    override fun close() = withLockInline {
+        _koin.logger.log(Level.DEBUG) { "|- (-) Scope - id:'$id'" }
 
         _callbacks.forEach { it.onScopeClose(this) }
         _callbacks.clear()

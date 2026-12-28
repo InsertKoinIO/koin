@@ -6,7 +6,7 @@ Concise index: [llms.txt](https://github.com/InsertKoinIO/koin/blob/main/llms.tx
 
 ## Key Facts
 
-- **Version**: Koin 4.2.2, Koin Compiler Plugin 1.2.1, Kotlin 2.3.20 or later
+- **Version**: Koin 4.2.2, Koin Compiler Plugin 1.2.4, Kotlin 2.3.20 to 2.4.20 (Kotlin 2.5 needs Koin Compiler Plugin 1.3.0-Beta1)
 - **Language**: Kotlin (100%)
 - **Platforms**: Android, iOS, Desktop, Web (JS/Wasm), Backend (Ktor) via Kotlin Multiplatform
 - **License**: Apache 2.0
@@ -27,7 +27,7 @@ Official plugin for Android Studio & IntelliJ IDEA — code navigation between d
 ```kotlin
 // BOM (recommended)
 plugins {
-    id("io.insert-koin.compiler.plugin") version "1.2.1"     // Koin Compiler Plugin (recommended — compile-time safety)
+    id("io.insert-koin.compiler.plugin") version "1.2.4"     // Koin Compiler Plugin (recommended — compile-time safety)
 }
 
 implementation(platform("io.insert-koin:koin-bom:4.2.2"))   // BOM resolves every Koin artifact version

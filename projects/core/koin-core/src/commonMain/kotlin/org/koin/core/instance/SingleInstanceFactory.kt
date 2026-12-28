@@ -17,7 +17,7 @@ package org.koin.core.instance
 
 import org.koin.core.definition.BeanDefinition
 import org.koin.core.scope.Scope
-import org.koin.mp.KoinPlatformTools
+import org.koin.mp.withLockInline
 import kotlin.concurrent.Volatile
 
 /**
@@ -54,7 +54,7 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
     override fun get(context: ResolutionContext): T {
         // Fast path: check if already created without locking
         if (!isCreated(context)) {
-            KoinPlatformTools.synchronized(this) {
+            withLockInline {
                 // Double-check inside lock to avoid race condition
                 if (!isCreated(context)) {
                     value = create(context)

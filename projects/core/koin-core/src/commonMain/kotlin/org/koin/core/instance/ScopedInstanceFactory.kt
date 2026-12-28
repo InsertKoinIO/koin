@@ -20,6 +20,7 @@ import org.koin.core.error.MissingScopeValueException
 import org.koin.core.scope.Scope
 import org.koin.core.scope.ScopeID
 import org.koin.mp.KoinPlatformTools
+import org.koin.mp.withLockInline
 
 /**
  * Scope instance holder
@@ -49,7 +50,7 @@ class ScopedInstanceFactory<T>(beanDefinition: BeanDefinition<T>, val holdInstan
 
     override fun drop(scope: Scope?) {
         scope?.let { s ->
-            KoinPlatformTools.synchronized(this) {
+            withLockInline {
                 val v = values.remove(s.id)
                 beanDefinition.callbacks.onClose?.invoke(v)
             }
@@ -81,7 +82,7 @@ class ScopedInstanceFactory<T>(beanDefinition: BeanDefinition<T>, val holdInstan
         }
 
         // Slow path: need to create the instance with locking
-        return KoinPlatformTools.synchronized(this) {
+        return withLockInline {
             // Double-check inside lock to avoid race condition
             val doubleCheck = values[context.scope.id]
             if (doubleCheck != null) {
@@ -100,7 +101,7 @@ class ScopedInstanceFactory<T>(beanDefinition: BeanDefinition<T>, val holdInstan
     }
 
     override fun dropAll() {
-        KoinPlatformTools.synchronized(this) {
+        withLockInline {
             if (values.isNotEmpty()) {
                 val onClose = beanDefinition.callbacks.onClose
                 if (onClose != null) {
@@ -114,7 +115,7 @@ class ScopedInstanceFactory<T>(beanDefinition: BeanDefinition<T>, val holdInstan
 
     @Suppress("UNCHECKED_CAST")
     fun refreshInstance(scopeID: ScopeID, instance: Any) {
-        KoinPlatformTools.synchronized(this) {
+        withLockInline {
             values[scopeID] = instance as T
         }
     }

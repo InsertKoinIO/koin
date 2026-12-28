@@ -75,14 +75,10 @@ class KoinExtTest {
         Assert.assertTrue(instances.isNotEmpty())
         Assert.assertTrue(instances.size == 2)
 
-        val keys = instances.keys.toList()
         val values = instances.flatMap { it.value.beanDefinition.secondaryTypes }.distinct()
         val valueApp = instances.firstNotNullOf { it.value.beanDefinition.primaryType }
-        val keyContext = keys[0]
-        val keyApplication = keys[1]
 
-        Assert.assertEquals(keyContext, "android.content.Context::_root_")
-        Assert.assertEquals(keyApplication, "android.app.Application::_root_")
+        Assert.assertEquals(setOf("android.content.Context::_root_", "android.app.Application::_root_"), instances.keys.toSet())
         Assert.assertTrue(values.contains(Context::class))
         Assert.assertTrue(valueApp.java.isAssignableFrom(Application::class.java))
 
