@@ -42,6 +42,9 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 
+// Not the scope's own lock: close() holds it while it waits for the locks of scoped definitions.
+private val parameterStackLock = Lockable()
+
 @Suppress("UNCHECKED_CAST")
 @OptIn(KoinInternalApi::class)
 @KoinDslMarker
@@ -74,7 +77,7 @@ class Scope(
 
     @KoinInternalApi
     internal val parameterStack: ThreadLocal<ArrayDeque<ParametersHolder>>
-        get() = _parameterStack ?: withLockInline {
+        get() = _parameterStack ?: parameterStackLock.withLockInline {
             _parameterStack ?: ThreadLocal<ArrayDeque<ParametersHolder>>().also { _parameterStack = it }
         }
 
