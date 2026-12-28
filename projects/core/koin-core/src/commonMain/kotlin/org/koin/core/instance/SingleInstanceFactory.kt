@@ -35,7 +35,8 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
     @Volatile
     private var value: T? = null
 
-    // Under singleStateLock.
+    // Written under singleStateLock.
+    @Volatile
     private var creation: Creation<T>? = null
 
     // True while a drop closes `value`. Under singleStateLock.
@@ -84,9 +85,14 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
         // Fast path: already created, no locking. `value` is read once: a concurrent drop can't
         // clear it between the check and the use.
         value?.let { return it }
+        // Read before waiting for the lock: once this creation is over, an unload can have closed its instance, and this
+        // lookup would create a second one that nothing closes. A creation already dropped is not awaited: the lookup
+        // comes after the unload, and can come from another Koin loaded with the same module.
+        val awaited = creation?.takeUnless { it.dropped }
         val created = withLockInline {
             // Double-check inside lock to avoid race condition
             value?.let { return it }
+            awaited?.instance?.let { return it }
             createAndStore(context)
         }
         if (created.dropped) beanDefinition.callbacks.onClose?.invoke(created.instance)
@@ -111,6 +117,7 @@ class SingleInstanceFactory<T>(beanDefinition: BeanDefinition<T>) :
     private fun noValue(): Nothing = error("Single instance created couldn't return value")
 
     private class Creation<T> {
+        @Volatile
         var dropped = false
         var instance: T? = null
     }

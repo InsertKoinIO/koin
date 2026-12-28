@@ -17,6 +17,7 @@ import org.koin.dsl.onClose
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -24,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.fail
@@ -70,6 +72,50 @@ class SingleInstanceUnloadRaceTest {
         val instance = assertNotNull(lookup.result("the lookup"), "the lookup that created the single must get it")
         assertEquals(listOf<Any?>(instance), closed, "onClose must run once, with the instance that was created")
         assertNull(koin.getOrNull<Simple.ComponentA>(), "the definition must be gone")
+    }
+
+    @Test
+    fun a_lookup_waiting_for_the_creation_gets_its_instance() {
+        val creation = Pause()
+        val creations = AtomicInteger()
+        val loaded = module {
+            single { creations.incrementAndGet(); creation.hold(); Simple.ComponentA() } onClose { closed.add(it) }
+        }
+        val koin = koinApplication { modules(loaded) }.koin
+        val creating = Background { koin.get<Simple.ComponentA>() }
+        creation.awaitHeld()
+        val waiting = Background { koin.get<Simple.ComponentA>() }
+        waiting.awaitBlockedOnTheFactory()
+
+        Background { koin.unloadModules(listOf(loaded)) }.result("unloading while the definition runs")
+        creation.release()
+
+        val instance = creating.result("the lookup that creates")
+        assertSame(instance, waiting.result("the lookup that waits"), "one single, one instance")
+        assertEquals(1, creations.get())
+        assertEquals(listOf<Any?>(instance), closed)
+    }
+
+    // The factory belongs to the module: a Koin started again with it finds the creation of the closed one.
+    @Test
+    fun a_new_koin_does_not_get_the_instance_of_the_closed_one() {
+        val creation = Pause()
+        val shared = module { single { creation.hold(); Simple.ComponentA() } onClose { closed.add(it) } }
+        val first = koinApplication { modules(shared) }.koin
+        val creating = Background { first.get<Simple.ComponentA>() }
+        creation.awaitHeld()
+        Background { first.close() }.result("closing while the definition runs")
+
+        val second = koinApplication { modules(shared) }.koin
+        val waiting = Background { second.get<Simple.ComponentA>() }
+        waiting.awaitBlockedOnTheFactory()
+        creation.release()
+
+        val closedInstance = creating.result("the lookup that creates")
+        val instance = waiting.result("the lookup in the new Koin")
+        assertNotSame(closedInstance, instance)
+        assertSame(instance, second.get<Simple.ComponentA>())
+        assertEquals(listOf<Any?>(closedInstance), closed)
     }
 
     // GlobalContext holds its lock while it unloads or closes, and the definition needs that lock.
@@ -219,6 +265,14 @@ class SingleInstanceUnloadRaceTest {
     private class Background<T>(body: () -> T) {
         private val outcome = AtomicReference<Result<T>>()
         private val thread = thread(isDaemon = true) { outcome.set(runCatching(body)) }
+
+        fun awaitBlockedOnTheFactory() {
+            val deadline = System.nanoTime() + TIMEOUT_MILLIS * 1_000_000L
+            while (thread.state != Thread.State.BLOCKED || thread.stackTrace.firstOrNull()?.className != SingleInstanceFactory::class.java.name) {
+                if (System.nanoTime() > deadline) fail("the lookup did not wait for the creation, its thread is ${thread.state}")
+                Thread.onSpinWait()
+            }
+        }
 
         fun result(what: String): T {
             thread.join(TIMEOUT_MILLIS)
