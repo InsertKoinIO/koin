@@ -37,9 +37,9 @@ import kotlin.test.fail
 // Every test checks that the unload is over before it lets the definition go on: an unload that waits
 // fails there, and never gets to a deadlock that would keep the GlobalContext lock for the next tests.
 //
-// One window stays open on purpose: the factory stays registered until its drop is done, so that
-// onClose still sees its own definition. A lookup that finds it after the drop but before it is
-// unlinked creates a new instance that nothing closes. That window is not covered here.
+// One window stays open: a lookup that found the factory before it was unlinked, and calls get() after
+// its drop, creates a new instance that nothing closes. Unlinking before the drop would not close it,
+// the lookup already holds the factory. That window is not covered here.
 @OptIn(KoinInternalApi::class)
 class SingleInstanceUnloadRaceTest {
 
