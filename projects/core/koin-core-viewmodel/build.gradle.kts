@@ -69,7 +69,7 @@ kotlin {
 
 // Not dependencies: a constraint only applies when a consumer already has the JetBrains artifact in its graph,
 // so watchosDeviceArm64 (absent from org.jetbrains.androidx.lifecycle) still resolves.
-// It lifts older JetBrains forks (JS/Wasm 2.8.x) to the version that redirects to androidx.lifecycle,
+// It lifts older JetBrains forks (real JS and Wasm klibs before 2.9.2) to the version that redirects to androidx.lifecycle,
 // as the former org.jetbrains.androidx.lifecycle dependency did.
 dependencies {
     constraints {
