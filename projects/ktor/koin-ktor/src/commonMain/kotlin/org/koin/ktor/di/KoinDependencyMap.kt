@@ -20,6 +20,7 @@ import io.ktor.server.plugins.di.*
 import org.koin.core.Koin
 import org.koin.core.annotation.KoinInternalApi
 import org.koin.core.error.NoDefinitionFoundException
+import org.koin.core.parameter.ParametersHolder
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.qualifier.named
 /**
@@ -59,9 +60,15 @@ class KoinDependencyMap(private val koin: Koin) : DependencyMap {
 
         val clazz = key.type.type
         val qualifier = key.toQualifier()
-        return koin.get(clazz, qualifier)
+        return koin.get(clazz, qualifier) { KtorDILookup() }
     }
 }
+
+/**
+ * Empty parameters that mark a lookup coming from Ktor DI, for [KtorDIExtension].
+ * Only the requested type carries them: its own dependencies can still come from Ktor DI.
+ */
+internal class KtorDILookup : ParametersHolder()
 
 private fun DependencyKey.toQualifier(): Qualifier? {
     return name?.let(::named)
