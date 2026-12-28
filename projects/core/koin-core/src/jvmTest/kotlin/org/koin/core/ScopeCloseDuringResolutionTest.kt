@@ -1,5 +1,6 @@
 package org.koin.core
 
+import org.koin.core.error.InstanceCreationException
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
@@ -10,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -46,6 +48,17 @@ class ScopeCloseDuringResolutionTest {
             Component()
         },
         inChildCreation = { get<Component> { parametersOf("parameter") } },
+    )
+
+    @Test
+    fun a_failed_creation_does_not_deadlock_with_the_close_of_the_linked_scope() = assertNoDeadlock(
+        inParentFactory = {
+            closeAndWaitUntilItNeedsOurLock(this)
+            error("creation failure")
+        },
+        inChildCreation = {
+            assertFailsWith<InstanceCreationException> { get<Component> { parametersOf("parameter") } }
+        },
     )
 
     @Test
