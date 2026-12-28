@@ -51,12 +51,16 @@ class LinkedScopeParameterStackTest {
 
     @Test
     fun parameters_are_removed_when_a_factory_fails_in_a_linked_parent_scope() {
+        var readBeforeFailure: Label? = null
         val koin = koinApplication {
             modules(
                 module {
                     single { Label("definition") }
                     scope(parentScope) {
-                        factory<Component> { throw Error("creation failure") }
+                        factory<Component> {
+                            readBeforeFailure = get<Label>()
+                            throw Error("creation failure")
+                        }
                     }
                     scope(childScope) {}
                 },
@@ -70,6 +74,7 @@ class LinkedScopeParameterStackTest {
             child.get<Component> { parametersOf(Label("parameter")) }
         }
 
+        assertEquals("parameter", readBeforeFailure?.value)
         assertEquals("definition", parent.get<Label>().value)
     }
 
