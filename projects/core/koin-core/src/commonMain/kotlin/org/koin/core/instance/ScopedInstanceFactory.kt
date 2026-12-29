@@ -33,6 +33,7 @@ class ScopedInstanceFactory<T>(beanDefinition: BeanDefinition<T>, val holdInstan
 
     fun size() = values.size
 
+    // Called by the Scope.declare() bodies inlined in code compiled against earlier versions: must stay published.
     @PublishedApi
     internal fun saveValue(id : ScopeID, value : T){
         values[id] = value

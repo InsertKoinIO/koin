@@ -512,6 +512,7 @@ public final class org/koin/core/qualifier/TypeQualifier : org/koin/core/qualifi
 
 public final class org/koin/core/registry/InstanceRegistry {
 	public fun <init> (Lorg/koin/core/Koin;)V
+	public final fun declareInScope (Lkotlin/reflect/KClass;Ljava/lang/Object;Lorg/koin/core/qualifier/Qualifier;Ljava/lang/String;Lorg/koin/core/qualifier/Qualifier;Ljava/util/List;ZZ)V
 	public final fun getInstances ()Ljava/util/Map;
 	public final fun get_koin ()Lorg/koin/core/Koin;
 	public final fun saveMapping (ZLjava/lang/String;Lorg/koin/core/instance/InstanceFactory;Z)V
