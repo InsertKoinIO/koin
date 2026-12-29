@@ -311,7 +311,7 @@ Eager creation runs on the thread that starts Koin. On Android this is the main 
 
 ## Release callback
 
-`onClose` runs when the instance is released: when Koin stops for a `single`, or when its scope closes for a `scoped`.
+`onClose` runs when the instance is released: when Koin stops or its module is unloaded for a `single`, or when its scope closes for a `scoped`.
 
 <Tabs groupId="koin-style">
 <TabItem value="compiler-dsl" label="Compiler Plugin DSL" default>
@@ -340,6 +340,8 @@ val appModule = module {
 </Tabs>
 
 `onClose` is never called for a `factory`: Koin does not keep factory instances.
+
+If Koin stops or the module is unloaded while a `single` is still being created, `onClose` runs as soon as the instance is ready, on the thread that creates it. The code that asked for the instance receives it already closed. If the same module is loaded again meanwhile, a new instance can be created before that `onClose` ends.
 
 ## Overriding a definition
 

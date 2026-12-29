@@ -42,9 +42,7 @@ class TypedIndexRaceTest {
 
     @Test
     fun get_racing_module_unload_finds_no_definition_afterwards() = raceFirstLookup {
-        // factory, not single: a single's first get() racing unload hits a separate, pre-existing
-        // drop race ("Single instance created couldn't return value") that main has too.
-        val loaded = module { factory { Simple.ComponentA() } }
+        val loaded = module { single { Simple.ComponentA() } }
         val koin = koinApplication { modules(loaded) }.koin
         Round(
             koin,

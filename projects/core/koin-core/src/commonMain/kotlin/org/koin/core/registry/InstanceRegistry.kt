@@ -290,6 +290,7 @@ class InstanceRegistry(val _koin: Koin) {
 
     private fun dropAndRemove(entry: IndexEntry?) {
         if (entry == null) return
+        // Drop first, unlink after: the definition stays registered while its onClose runs.
         entry.factory.dropAll()
         index.remove(entry)
     }
