@@ -242,7 +242,7 @@ import org.koin.core.context.stopKoin
 stopKoin()
 ```
 
-`stopKoin()` closes the global container: it releases every instance, calls the `onClose` callbacks of your definitions, and clears `GlobalContext`. It does not wait for a `single` that another thread is still creating: that one is [closed as soon as it is ready](/docs/reference/koin-core/definitions#release-callback). You can then call `startKoin` again. For an isolated container, call `close()` on the `KoinApplication`:
+`stopKoin()` closes the global container: it releases every instance, calls the `onClose` callbacks of your definitions, and clears `GlobalContext`. A `single` that another thread is still creating is [closed as soon as it is ready](/docs/reference/koin-core/definitions#release-callback). You can then call `startKoin` again. For an isolated container, call `close()` on the `KoinApplication`:
 
 ```kotlin
 koinApp.close()

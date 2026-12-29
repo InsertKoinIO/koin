@@ -341,7 +341,7 @@ val appModule = module {
 
 `onClose` is never called for a `factory`: Koin does not keep factory instances.
 
-If Koin stops or the module is unloaded while a `single` is still being created, `stopKoin()` and `unloadKoinModules()` do not wait for it. `onClose` runs as soon as the instance is ready, on the thread that creates it.
+If Koin stops or the module is unloaded while a `single` is still being created, `onClose` runs as soon as the instance is ready, on the thread that creates it. The code that asked for the instance receives it already closed. If the same module is loaded again meanwhile, a new instance can be created before that `onClose` ends.
 
 ## Overriding a definition
 
