@@ -37,6 +37,8 @@ import org.koin.core.scope.Scope
 import org.koin.core.scope.ScopeID
 import org.koin.ext.getFullName
 import org.koin.mp.KoinPlatformTools.safeHashMap
+import org.koin.mp.Lockable
+import org.koin.mp.withLockInline
 import kotlin.collections.set
 import kotlin.collections.toTypedArray
 import kotlin.reflect.KClass
@@ -50,6 +52,11 @@ class InstanceRegistry(val _koin: Koin) {
     val instances: Map<IndexKey, InstanceFactory<*>> = KeyedIndexView(index)
 
     private val eagerInstances = safeHashMap<Int, SingleInstanceFactory<*>>()
+
+    // Held by a declare that does not find its factory under all its keys: two scopes must not each create it.
+    // Taken after the lock of the scope, before the one of the index. Only the logger and the qualifiers are user code called
+    // under it. Never a definition, an onClose or a factory lock: they could wait for a scope that waits for this lock.
+    private val declarationLock = Lockable()
 
     internal fun loadModules(modules: Set<Module>, allowOverride: Boolean) {
         var expectedKeys = 0
@@ -188,23 +195,61 @@ class InstanceRegistry(val _koin: Koin) {
         allowOverride: Boolean = true,
         holdInstance : Boolean
     ) {
-        val primaryType = T::class
-        val indexKey = indexKey(primaryType, qualifier, scopeQualifier)
-        val existingFactory = instances[indexKey] as? ScopedInstanceFactory<T>
-        if (existingFactory != null) {
-            existingFactory.saveValue(scopeID, instance)
+        declareInScope(T::class, instance, scopeQualifier, scopeID, qualifier, secondaryTypes, allowOverride, holdInstance)
+    }
+
+    // Not inlined: a body copied into the callers can only be fixed by recompiling them.
+    @PublishedApi
+    internal fun <T> declareInScope(
+        primaryType: KClass<*>,
+        instance: T,
+        scopeQualifier: Qualifier,
+        scopeID: ScopeID,
+        qualifier: Qualifier?,
+        secondaryTypes: List<KClass<*>>,
+        allowOverride: Boolean,
+        holdInstance: Boolean,
+    ) {
+        val published = declaredFactory<T>(primaryType, qualifier, scopeQualifier)
+        // The primary key is published first: found there, a factory may still be missing under the secondary ones.
+        val factory = if (published != null && secondaryTypes.all { resolveDefinition(it, qualifier, scopeQualifier) === published }) {
+            published
         } else {
-            val definitionFunction : Scope.(ParametersHolder) -> T = if (!holdInstance) ( { error("Declared definition of type '$primaryType' shouldn't be executed") } ) else ({ instance })
-            val def: BeanDefinition<T> = _createDefinition(Kind.Scoped, qualifier, definitionFunction, secondaryTypes, scopeQualifier)
-            val factory = ScopedInstanceFactory(def, holdInstance = holdInstance)
-            val hasFactoryAllowOverride =  factory.beanDefinition.allowOverride == true
-            saveMapping(allowOverride || hasFactoryAllowOverride, indexKey, factory)
-            def.secondaryTypes.forEach { clazz ->
-                val index = indexKey(clazz, def.qualifier, def.scopeQualifier)
-                saveMapping(allowOverride || hasFactoryAllowOverride, index, factory)
+            declarationLock.withLockInline {
+                declaredFactory<T>(primaryType, qualifier, scopeQualifier)
+                    ?: registerDeclaredFactory(primaryType, instance, scopeQualifier, qualifier, secondaryTypes, allowOverride, holdInstance)
             }
-            factory.saveValue(scopeID, instance)
         }
+        factory.saveValue(scopeID, instance)
+    }
+
+    private fun <T> declaredFactory(
+        primaryType: KClass<*>,
+        qualifier: Qualifier?,
+        scopeQualifier: Qualifier,
+    ): ScopedInstanceFactory<T>? =
+        resolveDefinition(primaryType, qualifier, scopeQualifier) as? ScopedInstanceFactory<T>
+
+    // Lock held.
+    private fun <T> registerDeclaredFactory(
+        primaryType: KClass<*>,
+        instance: T,
+        scopeQualifier: Qualifier,
+        qualifier: Qualifier?,
+        secondaryTypes: List<KClass<*>>,
+        allowOverride: Boolean,
+        holdInstance: Boolean,
+    ): ScopedInstanceFactory<T> {
+        // Two lambdas: the definition outlives the scope, and must capture the instance only when it holds it.
+        val definition: Scope.(ParametersHolder) -> T =
+            if (holdInstance) ({ instance }) else ({ error("Declared definition of type '$primaryType' shouldn't be executed") })
+        val def = BeanDefinition<T>(scopeQualifier, primaryType, qualifier, definition, Kind.Scoped, secondaryTypes = secondaryTypes)
+        val factory = ScopedInstanceFactory(def, holdInstance = holdInstance)
+        saveMapping(allowOverride, indexKey(primaryType, qualifier, scopeQualifier), factory)
+        def.secondaryTypes.forEach { clazz ->
+            saveMapping(allowOverride, indexKey(clazz, qualifier, scopeQualifier), factory)
+        }
+        return factory
     }
 
     @PublishedApi

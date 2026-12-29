@@ -88,6 +88,23 @@ class RetainedReferencesReleaseTest {
         assertEquals(0, koin.instanceRegistry.size())
     }
 
+    // Only Koin stays: the scope and the value go with this frame.
+    private fun declareACaptureThenCloseItsScope(koin: Koin) {
+        val scope = koin.createScope("id", named("s"))
+        scope.declare(captured())
+        scope.close()
+    }
+
+    @Test
+    fun a_value_declared_in_a_closed_scope_is_not_held_by_its_definition() {
+        val koin = koinApplication { }.koin
+
+        declareACaptureThenCloseItsScope(koin)
+
+        assertEquals(0, heldCaptures())
+        assertEquals(1, koin.instanceRegistry.size())
+    }
+
     private companion object {
         const val MAX_COLLECTIONS = 30
     }
