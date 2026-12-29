@@ -12,24 +12,8 @@ private enum class MyNames {
     MY_STRING,
 }
 
-private enum class BodyA {
-    ON {
-        override fun label() = "a"
-    };
-
-    abstract fun label(): String
-}
-
-private enum class BodyB {
-    ON {
-        override fun label() = "b"
-    };
-
-    abstract fun label(): String
-}
-
 /**
- * Literal keys: JS and Wasm only have simple class names, so these cases hold where full names exist.
+ * Literal keys, and enums with the same name in two packages: they share a key on JS, which only has simple class names.
  */
 class EnumQualifierKeyTest {
 
@@ -56,8 +40,9 @@ class EnumQualifierKeyTest {
     }
 
     @Test
-    fun `entries with a body in two enums give two qualifiers`() {
-        assertNotEquals(named(BodyA.ON), named(BodyB.ON))
+    fun `key of an entry with a body is built from the enum, not from the class of the entry`() {
+        assertEquals("org.koin.core.qualifier.BodyA#ON", named(BodyA.ON).value)
+        assertEquals("org.koin.core.qualifier.BodyB#ON", named(BodyB.ON).value)
     }
 
     @Test

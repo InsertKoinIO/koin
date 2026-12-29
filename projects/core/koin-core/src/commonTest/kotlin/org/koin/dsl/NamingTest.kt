@@ -4,7 +4,7 @@ import org.koin.KoinCoreTest
 import org.koin.Simple
 import org.koin.core.logger.Level
 import org.koin.core.qualifier.*
-import org.koin.ext.getFullName
+import org.koin.mp.KoinPlatformTools
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -33,7 +33,7 @@ class NamingTest : KoinCoreTest(){
 
     @Test
     fun `enum naming`() {
-        assertEquals("${MyNames::class.getFullName()}#MY_STRING", named(MyNames.MY_STRING).value)
+        assertEquals("${KoinPlatformTools.getClassFullNameOrNull(MyNames::class)}#MY_STRING", named(MyNames.MY_STRING).value)
     }
 
     @Test

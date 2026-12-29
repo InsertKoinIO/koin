@@ -178,10 +178,12 @@ val localDb: Database = get(named(DbType.LOCAL))
 
 `named(DbType.LOCAL)` is a string qualifier made of the enum's full class name and the entry name, like `com.myapp.DbType#LOCAL`. Two enums with the same entry name give two different qualifiers.
 
-Use the enum entry on both sides, and don't write the string by hand: it depends on the platform, and R8 can rename the class. On JS and Wasm, only the simple class name is available, so two enums with the same name and the same entry still share a qualifier.
+Use the enum entry on both sides, and don't write the string by hand: it depends on the platform, and R8 can rename the class. On JS, only the simple class name is available, so two enums with the same name and the same entry still share a qualifier.
 
 :::warning
-Before Koin 4.3, the qualifier was the lowercase entry name, so `named(DbType.LOCAL)` matched `named("local")`. It no longer does.
+Before Koin 4.3, the qualifier was the lowercase entry name, so `named(DbType.LOCAL)` matched `named("local")`. It no longer does. Check your test modules: `named("local")` no longer replaces `named(DbType.LOCAL)` there, and nothing reports it, so the test runs with the real definition.
+
+If one side is an annotation like `@Named("local")`, use `named("local")` on the other side.
 :::
 
 ## Custom qualifier annotations

@@ -2,7 +2,7 @@ package org.koin.core.qualifier
 
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import org.koin.ext.getFullName
+import org.koin.mp.KoinPlatformTools
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -27,6 +27,19 @@ private enum class WithBody {
     },
 }
 
+// Used in jvmTest too, for the literal keys
+internal enum class BodyA {
+    ON {
+        override fun toString() = "a"
+    },
+}
+
+internal enum class BodyB {
+    ON {
+        override fun toString() = "b"
+    },
+}
+
 class EnumQualifierCollisionTest {
 
     @Test
@@ -35,8 +48,8 @@ class EnumQualifierCollisionTest {
         val qualifier2 = named(Names2.ENUM_NAME)
 
         assertNotEquals(qualifier1, qualifier2)
-        assertEquals("${Names1::class.getFullName()}#ENUM_NAME", qualifier1.value)
-        assertEquals("${Names2::class.getFullName()}#ENUM_NAME", qualifier2.value)
+        assertEquals("${KoinPlatformTools.getClassFullNameOrNull(Names1::class)}#ENUM_NAME", qualifier1.value)
+        assertEquals("${KoinPlatformTools.getClassFullNameOrNull(Names2::class)}#ENUM_NAME", qualifier2.value)
     }
 
     @Test
@@ -71,6 +84,21 @@ class EnumQualifierCollisionTest {
 
         assertEquals("with-body", koin.get<String>(named(WithBody.ENTRY)))
         assertEquals("ENTRY", named(WithBody.ENTRY).value.substringAfter('#'))
+    }
+
+    @Test
+    fun entries_with_a_body_in_two_enums_resolve_their_own_instance() {
+        val koin = koinApplication {
+            modules(
+                module {
+                    single(named(BodyA.ON)) { "from-a" }
+                    single(named(BodyB.ON)) { "from-b" }
+                },
+            )
+        }.koin
+
+        assertEquals("from-a", koin.get<String>(named(BodyA.ON)))
+        assertEquals("from-b", koin.get<String>(named(BodyB.ON)))
     }
 
     @Test

@@ -15,7 +15,7 @@
  */
 package org.koin.core.qualifier
 
-import org.koin.ext.getFullName
+import org.koin.ext.enumClassName
 
 /**
  * Help qualify a component
@@ -59,5 +59,5 @@ inline fun <reified T> _q() = TypeQualifier(T::class)
 val <E : Enum<E>> Enum<E>.qualifier
     get() : Qualifier {
         // '#' and not '.': "com.app.Mode.FULL" is the string the Compiler Plugin writes for @Dispatcher(Mode.FULL)
-        return StringQualifier("${this::class.getFullName()}#$name")
+        return StringQualifier("${enumClassName()}#$name")
     }
