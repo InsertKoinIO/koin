@@ -72,6 +72,8 @@ InstanceCreationException: Could not create instance for '[Singleton: 'com.examp
 
 Koin found the definition, but creating the instance threw an exception. The real cause is the nested exception (`Caused by:`) in the stack trace. Often it is a `NoDefinitionFoundException` for one of the constructor parameters, or an exception thrown by the constructor itself.
 
+A `CancellationException` thrown while creating the instance, for example by a `withTimeout` in the definition, is not wrapped: it reaches the caller unchanged, so coroutine cancellation keeps working. Before 4.3.0 it was wrapped in `InstanceCreationException`.
+
 ### Already existing definition
 
 ```
