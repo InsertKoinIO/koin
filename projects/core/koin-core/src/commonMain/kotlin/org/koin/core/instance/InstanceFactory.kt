@@ -24,6 +24,7 @@ import org.koin.core.parameter.emptyParametersHolder
 import org.koin.core.scope.Scope
 import org.koin.mp.KoinPlatformTools
 import org.koin.mp.Lockable
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Koin Instance Holder
@@ -51,6 +52,9 @@ abstract class InstanceFactory<T>(val beanDefinition: BeanDefinition<T>) : Locka
                 context.scope,
                 parameters,
             )
+        } catch (e: CancellationException) {
+            // Cancellation is not a creation failure: wrapping it would turn it into one.
+            throw e
         } catch (e: Exception) {
             val stack = KoinPlatformTools.getStackTrace(e)
             context.logger.error("* Instance creation error : could not create instance for '$beanDefinition': $stack")
